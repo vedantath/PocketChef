@@ -1,0 +1,18 @@
+export interface Recipe {
+  id?: string;
+  user_id?: string;
+  title: string;
+  ingredients: string[];
+  instructions: string[];
+  meal_type?: string | null;
+  complexity?: string | null;
+  servings?: number | null;
+  est_time_minutes?: number | null;
+  calories?: number | null;
+  macros?: {
+    protein?: number | null;
+    carbs?: number | null;
+    fat?: number | null;
+  } | null;
+  created_at?: string;
+}
