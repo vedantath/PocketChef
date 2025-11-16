@@ -1,13 +1,14 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useState } from 'react';
 import {
-    Alert,
-    Button,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
+  ActivityIndicator,
+  Alert,
+  Button,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
 import { supabase } from '../lib/supabase';
 import type { AppStackParamList } from '../navigation/AppStack';
@@ -22,36 +23,55 @@ export const GeneratorScreen: React.FC<Props> = ({ navigation }) => {
   const [servings, setServings] = useState('2');
   const [generatedRecipe, setGeneratedRecipe] = useState<Recipe | null>(null);
   const [saving, setSaving] = useState(false);
+  const [generating, setGenerating] = useState(false);
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     if (!ingredientsText.trim()) {
       Alert.alert('Missing info', 'Please enter at least one ingredient.');
       return;
     }
 
-    const ingredients = ingredientsText
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
+    try {
+      setGenerating(true);
+      setGeneratedRecipe(null); // reset
 
-    const recipe: Recipe = {
-      title: `Mock ${mealType} with ${ingredients[0] || 'ingredients'}`,
-      meal_type: mealType,
-      complexity,
-      servings: Number(servings) || 2,
-      est_time_minutes: 25,
-      calories: 600,
-      macros: { protein: 30, carbs: 60, fat: 20 },
-      ingredients,
-      instructions: [
-        'Prepare all ingredients (wash, chop, measure).',
-        'Heat a pan over medium heat.',
-        'Cook ingredients until done, stirring occasionally.',
-        'Season to taste and serve warm.',
-      ],
-    };
+      // Build clean string for the server (comma separated)
+      const ingredientsString = ingredientsText
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .join(', ');
 
-    setGeneratedRecipe(recipe);
+      const { data, error } = await supabase.functions.invoke('generate-recipe', {
+        body : {
+          ingredients: ingredientsString,
+          mealType,
+          complexity,
+          servings: Number(servings) || 2,
+        }, 
+      });
+
+      if (error) {
+        console.error(error);
+        Alert.alert('Generate failed', error.message);
+        return;
+      }
+
+      // Defensive: coerce arrays
+      const recipe = {
+        ...data,
+        ingredients: Array.isArray(data?.ingredients) ? data.ingredients : [],
+        instructions: Array.isArray(data?.instructions) ? data.instructions : [],
+      };
+
+      setGeneratedRecipe(recipe);
+    }
+    catch (err: any) {
+      console.error(err);
+      Alert.alert('Error', err.message || 'Unknown error');
+    } finally {
+      setGenerating(false);
+    }
   };
 
   const handleSave = async () => {
@@ -143,7 +163,14 @@ export const GeneratorScreen: React.FC<Props> = ({ navigation }) => {
         onChangeText={setServings}
       />
 
-      <Button title="Generate Recipe (mock)" onPress={handleGenerate} />
+      <Button title="Generate Recipe" onPress={handleGenerate} disabled={generating} />
+
+      {generating && (
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color="#007AFF" />
+          <Text style={styles.loadingText}>Generating your recipe...</Text>
+        </View>
+      )}
 
       <View style={{ height: 16 }} />
 
@@ -157,8 +184,9 @@ export const GeneratorScreen: React.FC<Props> = ({ navigation }) => {
           <Text style={styles.recipeTitle}>{generatedRecipe.title}</Text>
           <Text style={styles.meta}>
             {generatedRecipe.servings} servings •{' '}
-            {generatedRecipe.est_time_minutes} min •{' '}
-            {generatedRecipe.calories} kcal
+            {generatedRecipe.est_time_minutes} min {'\n'}
+            {generatedRecipe.calories} kcal {'\n'}
+            {generatedRecipe.macros?.protein}g protein • {generatedRecipe.macros?.carbs}g carbs • {generatedRecipe.macros?.fat}g fat
           </Text>
 
           <Text style={styles.sectionTitle}>Ingredients</Text>
@@ -222,5 +250,15 @@ const styles = StyleSheet.create({
   sectionTitle: {
     marginTop: 12,
     fontWeight: 'bold',
+  },
+  loadingContainer: {
+    marginTop: 24,
+    alignItems: 'center',
+    padding: 20,
+  },
+  loadingText: {
+    marginTop: 12,
+    fontSize: 16,
+    color: '#666',
   },
 });

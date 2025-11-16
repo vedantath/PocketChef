@@ -45,3 +45,7 @@ app-example
 .env
 
 mvp_design.txt
+project_log.txt
+bugs.txt
+
+test_key.py

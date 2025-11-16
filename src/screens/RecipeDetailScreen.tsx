@@ -28,7 +28,9 @@ export const RecipeDetailScreen: React.FC<Props> = ({ route }) => {
       </Text>
 
       {typeof recipe.calories === 'number' && (
-        <Text style={styles.meta}>{recipe.calories} kcal</Text>
+        <Text style={styles.meta}>{recipe.calories} kcal{'\n'}
+        {recipe.macros?.protein}g protein • {recipe.macros?.carbs}g carbs • {recipe.macros?.fat}g fat
+        </Text>
       )}
 
       <View style={{ height: 16 }} />
