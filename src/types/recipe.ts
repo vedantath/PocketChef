@@ -15,4 +15,7 @@ export interface Recipe {
     fat?: number | null;
   } | null;
   created_at?: string;
+
+  is_public?: boolean | null;
+  image_url?: string | null;
 }

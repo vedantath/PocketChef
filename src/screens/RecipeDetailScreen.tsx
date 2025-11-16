@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ActivityIndicator, Snackbar } from 'react-native-paper';
+import { ActivityIndicator, Snackbar, Switch } from 'react-native-paper';
 import NutritionCard from '../components/NutritionCard';
 import { supabase } from '../lib/supabase';
 import type { Recipe } from '../types/recipe';
@@ -17,6 +17,7 @@ export const RecipeDetailScreen: React.FC<Props> = ({ route }) => {
     visible: false,
     msg: '',
   });
+  const [updatingShare, setUpdatingShare] = useState(false);
 
   const showSnack = (msg: string) => setSnack({ visible: true, msg });
 
@@ -88,6 +89,29 @@ export const RecipeDetailScreen: React.FC<Props> = ({ route }) => {
     }
   };
 
+  const togglePublic = async (value: boolean) => {
+    if (!recipe?.id) return;
+    try {
+      setUpdatingShare(true);
+      const { error } = await supabase
+        .from('recipes')
+        .update({ is_public: value })
+        .eq('id', recipe.id);
+
+      if (error) {
+        showSnack(`Share update failed: ${error.message}`);
+        return;
+      }
+
+      setRecipe((prev) => ({ ...prev, is_public: value }));
+      showSnack(value ? 'Recipe is now public' : 'Recipe set to private');
+    } catch (e: any) {
+      showSnack(e?.message ?? 'Unknown error');
+    } finally {
+      setUpdatingShare(false);
+    }
+  };
+
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text style={styles.title}>{recipe.title}</Text>
@@ -98,6 +122,16 @@ export const RecipeDetailScreen: React.FC<Props> = ({ route }) => {
       {typeof recipe.calories === 'number' && (
         <Text style={styles.meta}>{recipe.calories} cal</Text>
       )}
+
+      {/* Share Toggle */}
+      <View style={styles.shareRow}>
+        <Text>Public</Text>
+        <Switch
+          value={!!recipe.is_public}
+          onValueChange={togglePublic}
+          disabled={updatingShare}
+        />
+      </View>
 
       {/* Nutrition */}
       <NutritionCard calories={recipe.calories} macros={(recipe as any).macros} />
@@ -156,6 +190,12 @@ const styles = StyleSheet.create({
   container: { padding: 24, paddingBottom: 40 },
   title: { fontSize: 24, fontWeight: 'bold', marginBottom: 4 },
   meta: { color: '#666' },
+  shareRow: {
+    marginTop: 12,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   sectionTitle: { marginTop: 16, marginBottom: 8, fontSize: 18, fontWeight: 'bold' },
   emptyText: { color: '#888', fontStyle: 'italic' },
   overlay: {
