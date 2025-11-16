@@ -17,7 +17,7 @@ function NutritionCard({ calories, macros }: { calories?: number | null; macros?
 
   return (
     <Card style={styles.card} mode="outlined">
-      <Card.Title title="Nutrition" />
+      <Card.Title title="Nutrition" titleStyle={{ color: 'black' }} />
       <Card.Content>
         {!hasAny ? (
           <Text style={styles.muted}>No nutrition data yet.</Text>
@@ -44,7 +44,7 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  card: { marginTop: 16, borderRadius: 12 },
+  card: { marginTop: 16, borderRadius: 12, backgroundColor: '#FFFBFE' },
   row: { flexDirection: 'row', justifyContent: 'space-between' },
   value: { fontWeight: '600' },
   muted: { color: '#888', fontStyle: 'italic' },

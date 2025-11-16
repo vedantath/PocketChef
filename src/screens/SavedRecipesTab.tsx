@@ -203,14 +203,16 @@ export const SavedRecipesTab: React.FC<Props> = ({ navigation }) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
+  container: { /* BACKGROUND COLOR */
     flex: 1,
+    backgroundColor: "#fff",
   },
   center: {
     flex: 1,
     padding: 24,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: "#fff",
   },
   card: {
     padding: 16,

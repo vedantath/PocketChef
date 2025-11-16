@@ -149,7 +149,7 @@ const FeedTab: React.FC<Props> = ({ navigation }) => {
 export default FeedTab;
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: '#fff' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   card: {
     padding: 16,

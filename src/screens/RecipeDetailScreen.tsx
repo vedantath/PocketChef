@@ -187,7 +187,7 @@ export const RecipeDetailScreen: React.FC<Props> = ({ route }) => {
 };
 
 const styles = StyleSheet.create({
-  container: { padding: 24, paddingBottom: 40 },
+  container: { padding: 24, paddingBottom: 40, backgroundColor: '#F2F2F2' },
   title: { fontSize: 24, fontWeight: 'bold', marginBottom: 4 },
   meta: { color: '#666' },
   shareRow: {
