@@ -98,7 +98,15 @@ export const GeneratorScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const handleSave = async () => {
-    if (!generatedRecipe) return;
+    if (!generatedRecipe) 
+      return;
+    
+    // Check if recipe is already saved
+    if (generatedRecipe.id) {
+      showSnack('Recipe is already saved!');
+      return;
+    }
+    
     try {
       setSaving(true);
 
@@ -146,7 +154,7 @@ export const GeneratorScreen: React.FC<Props> = ({ navigation }) => {
   };
 
   const canGenerate = !generating && !saving;
-  const canSave = !!generatedRecipe && !saving && !generating;
+  const canSave = !!generatedRecipe && !generatedRecipe.id && !saving && !generating;
 
   const chipsRow = (options: readonly string[], value: string, onPick: (v: any) => void) => (
     <View style={styles.chipsRow}>

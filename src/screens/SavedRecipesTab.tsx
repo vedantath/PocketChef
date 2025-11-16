@@ -1,5 +1,5 @@
 import { useFocusEffect } from "@react-navigation/native";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -31,14 +31,15 @@ export const SavedRecipesTab: React.FC<Props> = ({ navigation }) => {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
   const [needsLogin, setNeedsLogin] = useState(false);
+  const [isFocused, setIsFocused] = useState(true);
 
   const [snack, setSnack] = useState({ visible: false, msg: '' });
   const showSnack = (msg: string) => setSnack({ visible: true, msg });
 
 
-  const fetchRecipes = async () => {
+  const fetchRecipes = async (showLoader = true) => {
     try {
-      setLoading(true);
+      if (showLoader) setLoading(true);
       setNeedsLogin(false);
 
       // Ensure user is logged in
@@ -47,7 +48,7 @@ export const SavedRecipesTab: React.FC<Props> = ({ navigation }) => {
 
       if (sessionError) {
         console.error(sessionError);
-        Alert.alert("Error", sessionError.message);
+        if (showLoader) Alert.alert("Error", sessionError.message);
         setLoading(false);
         return;
       }
@@ -66,7 +67,7 @@ export const SavedRecipesTab: React.FC<Props> = ({ navigation }) => {
 
       if (error) {
         console.error(error);
-        Alert.alert("Error loading recipes", error.message);
+        if (showLoader) Alert.alert("Error loading recipes", error.message);
         setLoading(false);
         return;
       }
@@ -75,18 +76,31 @@ export const SavedRecipesTab: React.FC<Props> = ({ navigation }) => {
     } 
     catch (err: any) {
       console.error(err);
-      Alert.alert("Error", err.message || "Unknown error");
+      if (showLoader) Alert.alert("Error", err.message || "Unknown error");
     } 
     finally {
-      setLoading(false);
+      if (showLoader) setLoading(false);
     }
   };
 
   useFocusEffect(
     useCallback(() => {
+      setIsFocused(true);
       fetchRecipes();
+      return () => setIsFocused(false);
     }, [])
   );
+
+  // Poll for updates when screen is focused
+  useEffect(() => {
+    if (!isFocused) return;
+
+    const interval = setInterval(() => {
+      fetchRecipes(false); // Fetch without showing loader
+    }, 2000); // Check every 2 seconds
+
+    return () => clearInterval(interval);
+  }, [isFocused]);
 
   const handleDelete = async (id?: string) => {
     if (!id) return;
