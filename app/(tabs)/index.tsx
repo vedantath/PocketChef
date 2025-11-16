@@ -10,13 +10,17 @@
 import { RootNavigator } from '@/src/navigation/RootNavigator';
 import { NavigationIndependentTree } from '@react-navigation/native';
 import React from 'react';
+import { Provider as PaperProvider } from 'react-native-paper';
 
 export default function HomeScreen() {
   return (
-    <NavigationIndependentTree>
-      <RootNavigator />
-    </NavigationIndependentTree>
+    <PaperProvider>
+      <NavigationIndependentTree>
+        <RootNavigator />
+      </NavigationIndependentTree>
+    </PaperProvider>
   );
+}
   // return (
   //   <ParallaxScrollView
   //     headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
@@ -85,7 +89,6 @@ export default function HomeScreen() {
   //     </ThemedView>
   //   </ParallaxScrollView>
   // );
-}
 
 // const styles = StyleSheet.create({
 //   titleContainer: {

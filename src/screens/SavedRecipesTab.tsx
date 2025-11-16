@@ -1,22 +1,24 @@
 import { useFocusEffect } from "@react-navigation/native";
 import React, { useCallback, useState } from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    FlatList,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import {
-    GestureHandlerRootView,
-    Swipeable,
+  GestureHandlerRootView,
+  Swipeable,
 } from "react-native-gesture-handler";
+import { Snackbar } from "react-native-paper";
 import { supabase } from "../lib/supabase";
 
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { Recipe } from "../types/recipe";
+
 
 type SavedStackParamList = {
   SavedList: undefined;
@@ -29,6 +31,10 @@ export const SavedRecipesTab: React.FC<Props> = ({ navigation }) => {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
   const [needsLogin, setNeedsLogin] = useState(false);
+
+  const [snack, setSnack] = useState({ visible: false, msg: '' });
+  const showSnack = (msg: string) => setSnack({ visible: true, msg });
+
 
   const fetchRecipes = async () => {
     try {
@@ -66,10 +72,12 @@ export const SavedRecipesTab: React.FC<Props> = ({ navigation }) => {
       }
 
       setRecipes((data || []) as Recipe[]);
-    } catch (err: any) {
+    } 
+    catch (err: any) {
       console.error(err);
       Alert.alert("Error", err.message || "Unknown error");
-    } finally {
+    } 
+    finally {
       setLoading(false);
     }
   };
@@ -92,7 +100,9 @@ export const SavedRecipesTab: React.FC<Props> = ({ navigation }) => {
       }
 
       setRecipes((prev) => prev.filter((r) => r.id !== id));
-    } catch (err: any) {
+      showSnack('Deleted');
+    } 
+    catch (err: any) {
       console.error(err);
       Alert.alert("Error", err.message || "Unknown error");
     }
@@ -167,6 +177,13 @@ export const SavedRecipesTab: React.FC<Props> = ({ navigation }) => {
           </Swipeable>
         )}
       />
+      <Snackbar
+        visible={snack.visible}
+        onDismiss={() => setSnack({ visible: false, msg: '' })}
+        duration={1800}
+      >
+        {snack.msg}
+      </Snackbar>
     </GestureHandlerRootView>
   );
 };
