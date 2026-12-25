@@ -28,8 +28,8 @@ jobs:
           - { name: typecheck, run: "npm run typecheck" }
           - { name: test, run: "npm test -- --ci --coverage" }
           - { name: export, run: "npm run export" }
-          - { name: doctor, run: "npx --yes expo-doctor@latest" }
-          - { name: audit, run: "npm audit --omit=dev --audit-level=high" }
+          - { name: doctor, run: "npx --yes expo-doctor@1.21.9", pr-only: true }
+          - { name: audit, run: "npm audit --omit=dev --audit-level=high", pr-only: true }
     env:
       # Placeholders: the build only needs the variables to exist.
       EXPO_PUBLIC_SUPABASE_URL: https://example.supabase.co
@@ -43,7 +43,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: ${{ matrix.run }}
+      # Doctor and audit depend on what was published that day, so they gate
+      # pull requests but never hold back a deploy.
+      - if: ${{ !matrix.pr-only || github.event_name == 'pull_request' }}
+        run: ${{ matrix.run }}
 
   edge-function:
     runs-on: ubuntu-latest
@@ -86,10 +89,15 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Check migration order
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: bash .github/check-migrations.sh "$BASE_SHA"
       - name: Scan history for secrets
-        run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --verbose
+        run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --redact --verbose
       - name: Lint workflows
-        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.7 -color
+        run: docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.7@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9 -color
 
   dependency-review:
     if: github.event_name == 'pull_request'

@@ -23,7 +23,10 @@ jobs:
 
   backend:
     needs: verify
-    if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    # Spelled out because a skipped job inside `verify` would otherwise skip this one.
+    if: >-
+      !cancelled() && needs.verify.result == 'success' &&
+      github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
@@ -53,6 +56,7 @@ jobs:
 
   web:
     needs: backend
+    if: ${{ !cancelled() && needs.backend.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
