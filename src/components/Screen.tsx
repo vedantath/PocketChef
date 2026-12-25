@@ -21,7 +21,8 @@ export function Screen({ children, scroll = true }: { children: React.ReactNode;
     <ScrollView
       style={background}
       contentContainerStyle={styles.scroll}
-      keyboardShouldPersistTaps="handled">
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets>
       <View style={[styles.column, styles.padded]}>{children}</View>
     </ScrollView>
   );

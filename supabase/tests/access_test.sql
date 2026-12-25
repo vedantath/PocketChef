@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(12);
+select plan(18);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'a@test.local', '{"display_name":"A"}'),
@@ -26,7 +26,7 @@ select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
 select results_eq('select title from public.recipes order by title', array['A public'],
                   'another user sees only public recipes');
 
-update public.recipes set title = 'hacked';
+update public.recipes set is_public = false;
 delete from public.recipes;
 
 select throws_ok(
@@ -52,10 +52,36 @@ select throws_ok($$select public.consume_generation_credit('22222222-2222-2222-2
   '42501', null, 'clients cannot call the quota function');
 select throws_ok('select * from public.generation_credits', '42501', null, 'clients cannot read quotas');
 
+select throws_ok(
+  $$insert into public.recipes (user_id, title, ingredients, instructions)
+    values ('22222222-2222-2222-2222-222222222222', 'bad', '{"x":1}', '[]')$$,
+  '23514', null, 'ingredients must be a list');
+
+select throws_ok(
+  $$insert into public.recipes (user_id, title, ingredients, instructions)
+    values ('22222222-2222-2222-2222-222222222222', 'bad', '[]', '[{}]')$$,
+  '23514', null, 'instructions must be text');
+
+select throws_ok(
+  $$insert into public.recipes (user_id, title, ingredients, instructions)
+    values ('22222222-2222-2222-2222-222222222222', repeat('x', 201), '[]', '[]')$$,
+  '23514', null, 'titles are limited');
+
+select throws_ok(
+  $$insert into public.recipes (user_id, title, ingredients, instructions, created_at)
+    values ('22222222-2222-2222-2222-222222222222', 'pinned', '[]', '[]', '9999-01-01')$$,
+  '42501', null, 'clients cannot choose the creation date');
+
+select throws_ok($$update public.recipes set title = 'x' where title = 'copy'$$,
+  '42501', null, 'only sharing can be changed');
+
+select lives_ok($$update public.recipes set is_public = true where title = 'copy'$$, 'can share own recipe');
+update public.recipes set is_public = false where title = 'copy';
+
 reset role;
 select results_eq(
   $$select title from public.recipes where user_id = '11111111-1111-1111-1111-111111111111' order by title$$,
-  array['A private', 'A public'], 'another user cannot edit or delete');
+  array['A private', 'A public'], 'another user cannot delete');
 
 set local role anon;
 select throws_ok('select * from public.recipes', '42501', null, 'signed-out visitors cannot read recipes');

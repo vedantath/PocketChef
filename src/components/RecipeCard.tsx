@@ -8,7 +8,7 @@ export function RecipeCard({ recipe, onPress }: { recipe: Recipe; onPress: () =>
   const { colors } = useTheme();
 
   return (
-    <Card mode="outlined" onPress={onPress} style={[styles.card, { backgroundColor: colors.surface }]}>
+    <Card mode="outlined" accessibilityRole="button" onPress={onPress} style={[styles.card, { backgroundColor: colors.surface }]}>
       <Card.Content>
         <Text variant="titleMedium">{recipe.title}</Text>
         <Text variant="bodyMedium" style={{ color: colors.onSurfaceVariant }}>

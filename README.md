@@ -4,6 +4,10 @@ Tell it what's in your kitchen and it writes a recipe. Save the ones you like, o
 
 Built with Expo (React Native, Expo Router) and Supabase (Auth, Postgres with row level security, and an Edge Function that calls OpenAI). Runs on web, Android and iOS.
 
+## Requirements
+
+Node 22.13 or later. For the backend: Docker and Supabase CLI 3.1 or later (older versions do not read `supabase/config.jsonc`).
+
 ## Run it
 
 ```bash
@@ -40,8 +44,9 @@ In the Supabase dashboard, "Confirm email" is expected to be off until custom SM
 ## Deploy
 
 ```bash
-npx eas-cli env:create    # set the two EXPO_PUBLIC_ variables
-npm run export && npx eas-cli deploy --prod          # web
+# Create both EXPO_PUBLIC_ variables in the preview AND production environments (used by EAS builds)
+npx eas-cli env:create
+npm run export && npx eas-cli deploy --prod              # web: built from your local .env
 npx eas-cli build --platform android --profile preview   # installable APK
 ```
 

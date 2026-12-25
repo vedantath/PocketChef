@@ -3,6 +3,7 @@ import { Tabs } from 'expo-router';
 import React, { type ComponentProps } from 'react';
 import { IconButton } from 'react-native-paper';
 
+import { errorMessage } from '@/src/lib/errors';
 import { useToast } from '@/src/lib/toast';
 import { supabase } from '@/src/lib/supabase';
 
@@ -16,7 +17,7 @@ export default function TabLayout() {
 
   const logOut = async () => {
     const { error } = await supabase.auth.signOut();
-    if (error) toast(error.message);
+    if (error) toast(errorMessage(error));
   };
 
   return (

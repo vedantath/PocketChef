@@ -27,6 +27,8 @@ export default function FeedScreen() {
   const latest = useRef(0);
   const count = useRef(0);
   const busy = useRef(false);
+  // The search that the rows on screen belong to.
+  const shownQuery = useRef('');
 
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search), 300);
@@ -35,7 +37,15 @@ export default function FeedScreen() {
 
   const load = useCallback(
     async (mode: 'reload' | 'more') => {
-      if (mode === 'more' && busy.current) return;
+      if (mode === 'more' && (busy.current || shownQuery.current !== query)) return;
+      if (shownQuery.current !== query) {
+        // Never mix, or show as matches, rows from a previous search.
+        shownQuery.current = query;
+        count.current = 0;
+        setItems(null);
+        setHasMore(false);
+        setError('');
+      }
       const request = ++latest.current;
       busy.current = true;
       // A reload keeps as many rows as are on screen, so the scroll position holds.
@@ -45,7 +55,9 @@ export default function FeedScreen() {
         const rows = await listPublicRecipes(query, from, from + size - 1);
         if (request !== latest.current) return;
         setItems((current) => {
-          const next = mode === 'more' ? [...(current ?? []), ...rows] : rows;
+          // A recipe published between pages shifts the offsets, so drop repeats.
+          const seen = new Set(mode === 'more' ? current?.map((r) => r.id) : []);
+          const next = mode === 'more' ? [...(current ?? []), ...rows.filter((r) => !seen.has(r.id))] : rows;
           count.current = next.length;
           return next;
         });
@@ -99,7 +111,11 @@ export default function FeedScreen() {
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           ListEmptyComponent={
-            <StateView message={query.trim() ? 'No recipes match your search.' : 'No public recipes yet.'} />
+            error ? (
+              <StateView message={error} actionLabel="Try again" onAction={() => load('reload')} />
+            ) : (
+              <StateView message={query.trim() ? 'No recipes match your search.' : 'No public recipes yet.'} />
+            )
           }
           ListFooterComponent={loadingMore ? <ActivityIndicator style={styles.footer} /> : undefined}
           onEndReachedThreshold={0.4}

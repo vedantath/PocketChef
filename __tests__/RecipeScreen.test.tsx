@@ -52,8 +52,20 @@ it('lets other users save a copy, but not share or delete', async () => {
   await userEvent.setup().press(await screen.findByText('Save to my recipes'));
 
   expect(saveCopy).toHaveBeenCalledWith('me', expect.objectContaining({ id: 'r1' }));
+  expect(screen.getByText('Saved')).toBeOnTheScreen();
   expect(screen.queryByLabelText('Public')).not.toBeOnTheScreen();
   expect(screen.queryByText('Delete')).not.toBeOnTheScreen();
+});
+
+it('survives a public recipe with malformed lists', async () => {
+  jest.mocked(getRecipe).mockResolvedValue({
+    ...recipe('someone-else'),
+    ingredients: { x: 1 } as never,
+    instructions: [{}, 'fry'] as never,
+  });
+  await open();
+
+  expect(await screen.findByText('1. fry')).toBeOnTheScreen();
 });
 
 it('says so when the recipe is not visible', async () => {

@@ -8,7 +8,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   // The message outlives `visible` so the bar is not blank while it fades out.
   const [message, setMessage] = useState('');
   const [visible, setVisible] = useState(false);
+  // A new key restarts the dismiss timer for each message.
+  const [count, setCount] = useState(0);
   const show = useCallback((next: string) => {
+    setCount((n) => n + 1);
     setMessage(next);
     setVisible(true);
   }, []);
@@ -17,7 +20,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={show}>
       {children}
       <Portal>
-        <Snackbar visible={visible} onDismiss={() => setVisible(false)} duration={3000}>
+        <Snackbar key={count} visible={visible} onDismiss={() => setVisible(false)} duration={3000}>
           {message}
         </Snackbar>
       </Portal>

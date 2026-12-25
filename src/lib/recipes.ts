@@ -38,6 +38,8 @@ export async function listPublicRecipes(search: string, from: number, to: number
 
 export async function getRecipe(id: string): Promise<Recipe | null> {
   const { data, error } = await supabase.from('recipes').select('*').eq('id', id).maybeSingle();
+  // 22P02: the id in the URL is not a UUID, so there is no such recipe.
+  if (error?.code === '22P02') return null;
   if (error) throw error;
   return data as Recipe | null;
 }

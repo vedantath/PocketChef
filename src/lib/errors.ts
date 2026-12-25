@@ -3,7 +3,7 @@ const OFFLINE = "Can't reach the server. Check your connection and try again.";
 export const errorMessage = (error: unknown) => {
   const message = (error as { message?: unknown } | null)?.message;
   if (typeof message !== 'string' || !message) return 'Something went wrong. Please try again.';
-  return /network request failed|failed to fetch|fetch failed/i.test(message) ? OFFLINE : message;
+  return /network request failed|failed to fetch|fetch failed|load failed|networkerror/i.test(message) ? OFFLINE : message;
 };
 
 /** Reads the message our Edge Function sends with a failed request. */

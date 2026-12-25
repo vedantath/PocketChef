@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import React, { useCallback, useRef, useState } from 'react';
+import { FlatList, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { Text, useTheme } from 'react-native-paper';
 
@@ -21,15 +21,25 @@ export default function SavedScreen() {
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
+  // A reload that started before a newer one, or before a delete, is ignored.
+  const latest = useRef(0);
+  const hasRows = useRef(false);
+
   const load = useCallback(async () => {
     if (!userId) return;
+    const request = ++latest.current;
     try {
-      setRecipes(await listMyRecipes(userId));
+      const rows = await listMyRecipes(userId);
+      if (request !== latest.current) return;
+      hasRows.current = rows.length > 0;
+      setRecipes(rows);
       setError('');
     } catch (e) {
+      if (request !== latest.current) return;
       setError(errorMessage(e));
+      if (hasRows.current) toast(errorMessage(e));
     }
-  }, [userId]);
+  }, [userId, toast]);
 
   useFocusEffect(
     useCallback(() => {
@@ -46,6 +56,7 @@ export default function SavedScreen() {
   const remove = async (id: string) => {
     try {
       await deleteRecipe(id);
+      latest.current++;
       setRecipes((current) => current?.filter((r) => r.id !== id) ?? null);
       toast('Recipe deleted');
     } catch (e) {
@@ -70,28 +81,39 @@ export default function SavedScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         ListEmptyComponent={
-          <StateView
-            message="No saved recipes yet."
-            actionLabel="Generate one"
-            onAction={() => router.navigate('/')}
-          />
+          error ? (
+            <StateView message={error} actionLabel="Try again" onAction={load} />
+          ) : (
+            <StateView
+              message="No saved recipes yet."
+              actionLabel="Generate one"
+              onAction={() => router.navigate('/')}
+            />
+          )
         }
-        renderItem={({ item }) => (
-          <Swipeable
-            renderRightActions={() => (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => remove(item.id!)}
-                style={[styles.delete, { backgroundColor: colors.error }]}>
-                <Text variant="labelLarge" style={{ color: colors.onError }}>Delete</Text>
-              </Pressable>
-            )}>
+        renderItem={({ item }) => {
+          const card = (
             <RecipeCard
               recipe={item}
               onPress={() => router.push({ pathname: '/recipe/[id]', params: { id: item.id! } })}
             />
-          </Swipeable>
-        )}
+          );
+          // On web the hidden swipe button stays keyboard-focusable; delete from the recipe page instead.
+          if (Platform.OS === 'web') return card;
+          return (
+            <Swipeable
+              renderRightActions={() => (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => remove(item.id!)}
+                  style={[styles.delete, { backgroundColor: colors.error }]}>
+                  <Text variant="labelLarge" style={{ color: colors.onError }}>Delete</Text>
+                </Pressable>
+              )}>
+              {card}
+            </Swipeable>
+          );
+        }}
       />
     </Screen>
   );
