@@ -35,7 +35,7 @@ The web build reads `EXPO_PUBLIC_*` from the EAS `production` environment. `OPEN
 
 **4. Branch protection**, after the workflows have run once on a pull request: Settings → Rules → Rulesets → New ruleset → Import a ruleset → `.github/rulesets/main.json`. It blocks force pushes and deletion, and requires a pull request with passing CI and CodeQL. It requires no approvals, so a sole maintainer can merge.
 
-**5. Security settings** (Settings → Advanced Security): turn on secret scanning with push protection, and Dependabot alerts and security updates.
+**5. Security settings** (Settings → Advanced Security): turn on **Dependency graph** (the `dependency-review` check fails with `Forbidden` without it), Dependabot alerts and security updates, and secret scanning with push protection.
 
 ## Running deploy steps by hand
 
