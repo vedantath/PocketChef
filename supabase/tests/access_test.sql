@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(21);
+select plan(27);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'a@test.local', '{"display_name":"A"}'),
@@ -101,6 +101,25 @@ select throws_ok('select * from public.profiles', '42501', null, 'signed-out vis
 set local role authenticated;
 select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
 select is((select count(*) from public.recipes)::int, 2, 'owner sees own recipes, not others'' private copies');
+
+-- Network limit: several accounts behind one address share it.
+reset role;
+insert into public.ip_generation_credits (network, day, count) values
+  ('203.0.113.7/32', (now() at time zone 'utc')::date, 40),
+  ('2001:db8:0:1::/64', (now() at time zone 'utc')::date, 40),
+  ('198.51.100.1/32', (now() at time zone 'utc')::date - 1, 40);
+select is(public.consume_generation_credit('22222222-2222-2222-2222-222222222222', '203.0.113.7'),
+          'ip_limit', 'a busy address is limited');
+select is(public.consume_generation_credit('22222222-2222-2222-2222-222222222222', '2001:db8:0:1::abcd'),
+          'ip_limit', 'IPv6 addresses share a /64 limit');
+select is(public.consume_generation_credit('22222222-2222-2222-2222-222222222222', '198.51.100.1'),
+          'ok', 'the limit resets daily');
+select is(public.consume_generation_credit('22222222-2222-2222-2222-222222222222', 'not-an-ip'),
+          'ok', 'a malformed address does not break generation');
+select is((select count(*) from public.ip_generation_credits
+           where day < (now() at time zone 'utc')::date)::int, 0, 'old addresses are deleted');
+set local role authenticated;
+select throws_ok('select * from public.ip_generation_credits', '42501', null, 'clients cannot read addresses');
 
 select * from finish();
 rollback;
