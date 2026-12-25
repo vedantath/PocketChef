@@ -114,7 +114,7 @@ sequenceDiagram
 
 **The OpenAI key stays on the server.** Generation goes through an Edge Function that requires a signed-in user, validates input and checks the model's reply before returning it.
 
-**Cost is capped.** Each user gets 20 generations a day, with 200 across all users. A Postgres function takes a lock while counting, so concurrent requests cannot slip past either limit.
+**Cost is capped.** Each user gets 20 generations a day and each network 40, with 200 across all users. A Postgres function takes a lock while counting, so concurrent requests cannot slip past either limit.
 
 **Validation is shared.** The app and the Edge Function import the same [input rules](supabase/functions/generate-recipe/recipe.ts).
 

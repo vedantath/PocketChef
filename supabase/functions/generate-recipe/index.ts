@@ -60,12 +60,20 @@ Deno.serve(async (req: Request) => {
     const input = parseInput(await req.json().catch(() => null));
     if (!input.ok) return json(400, { error: input.error });
 
+    // cf-connecting-ip is set by the platform's proxy; x-forwarded-for covers local runs.
+    const ip = req.headers.get("cf-connecting-ip") ??
+      req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? null;
+
     const { data: credit, error: creditError } = await admin.rpc("consume_generation_credit", {
       p_user_id: auth.user.id,
+      p_ip: ip,
     });
     if (creditError) throw creditError;
     if (credit === "user_limit") {
       return json(429, { error: "You've reached today's recipe limit. Try again tomorrow." });
+    }
+    if (credit === "ip_limit") {
+      return json(429, { error: "Your network has reached today's recipe limit. Try again tomorrow." });
     }
     if (credit !== "ok") {
       return json(429, { error: "PocketChef is very busy today. Try again tomorrow." });
