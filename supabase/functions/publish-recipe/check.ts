@@ -2,9 +2,9 @@
 // so the app's Jest tests can cover it.
 
 import { findFlagged, type ModerationClient } from "../_shared/moderation.ts";
-import { findRawPoultry, findUndercookedPoultry, findUnsafe } from "../_shared/safety.ts";
+import { findRawPoultry, findTagConflicts, findUndercookedPoultry, findUnsafe } from "../_shared/safety.ts";
 
-export type SharedRecipe = { title: string; ingredients: unknown; instructions: unknown };
+export type SharedRecipe = { title: string; ingredients: unknown; instructions: unknown; dietary_tags?: unknown };
 
 // Old rows were saved before the database checked their shape.
 const textList = (v: unknown): string[] =>
@@ -26,6 +26,14 @@ export async function checkRecipe(
     return {
       error: `This recipe can't be shared because it lists "${unsafe}".`,
       reason: `unsafe item: ${unsafe}`,
+    };
+  }
+  // Tags can be set by anyone calling the API, so hold the recipe to what it claims.
+  const conflict = findTagConflicts(ingredients, textList(recipe.dietary_tags));
+  if (conflict) {
+    return {
+      error: `This recipe can't be shared as ${conflict} because of its ingredients.`,
+      reason: `tag conflict: ${conflict}`,
     };
   }
   if (

@@ -1,6 +1,6 @@
 import { MAX_INGREDIENTS_LENGTH, parseInput, parseRecipe } from '../supabase/functions/generate-recipe/recipe';
 
-const input = { ingredients: 'egg', mealType: 'dinner', complexity: 'easy', servings: 2 } as const;
+const input = { ingredients: 'egg', mealType: 'dinner', complexity: 'easy', servings: 2, dietaryTags: [] as never[] } as const;
 
 describe('parseInput', () => {
   it('fills in defaults', () => {

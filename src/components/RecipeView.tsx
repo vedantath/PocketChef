@@ -11,6 +11,8 @@ const textList = (value: unknown) =>
 
 /** The full recipe. `actions` sit under the title. */
 export function RecipeView({ recipe, actions }: { recipe: Recipe; actions?: React.ReactNode }) {
+  const tags = textList(recipe.dietary_tags);
+
   return (
     <View style={styles.container}>
       <View>
@@ -23,6 +25,9 @@ export function RecipeView({ recipe, actions }: { recipe: Recipe; actions?: Reac
       <Text variant="bodySmall">
         AI-generated. Nutrition is estimated. Check ingredients for allergens and cook food to a safe temperature.
       </Text>
+      {tags.length ? (
+        <Text variant="bodyMedium">Made for: {tags.join(', ')}. Not an allergy-safe guarantee.</Text>
+      ) : null}
       <NutritionCard calories={recipe.calories} macros={recipe.macros} />
 
       <Text variant="titleMedium" accessibilityRole="header">

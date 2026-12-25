@@ -36,3 +36,9 @@ it('does not allow sharing when moderation is down', async () => {
   fake.create.mockRejectedValue(new Error('down'));
   await expect(checkRecipe(fake, recipe)).rejects.toThrow('down');
 });
+
+it('holds a recipe to the dietary tags it claims', async () => {
+  await expect(checkRecipe(client(), { ...recipe, dietary_tags: ['vegan'] })).resolves.toMatchObject({
+    reason: 'tag conflict: vegan',
+  });
+});

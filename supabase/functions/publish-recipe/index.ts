@@ -26,7 +26,7 @@ Deno.serve(async (req: Request) => {
     // The service role skips row level security, so filter by owner here.
     const { data: recipe, error: loadError } = await admin
       .from("recipes")
-      .select("title, ingredients, instructions, is_public, hidden_at")
+      .select("title, ingredients, instructions, dietary_tags, is_public, hidden_at")
       .eq("id", id)
       .eq("user_id", user)
       .maybeSingle();

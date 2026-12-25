@@ -98,3 +98,89 @@ export function findUndercookedPoultry(ingredients: string[], instructions: stri
     })
   );
 }
+
+const MEAT = [
+  "chicken", "turkey", "duck", "goose", "quail", "poultry", "beef", "steak", "pork", "bacon",
+  "ham", "hamburger", "lamb", "veal", "venison", "sausage", "prosciutto", "salami", "pepperoni",
+  "chorizo", "meat", "meatball", "hot dog", "gelatin", "lard", "suet",
+];
+const FISH = [
+  "fish", "salmon", "tuna", "cod", "halibut", "anchovy", "anchovies", "sardine", "tilapia",
+  "trout", "mackerel", "haddock", "worcestershire",
+];
+const SHELLFISH = [
+  "shellfish", "shrimp", "prawn", "crab", "lobster", "clam", "mussel", "oyster", "scallop",
+  "crayfish", "squid", "calamari", "octopus",
+];
+const DAIRY = [
+  "milk", "butter", "buttermilk", "cheese", "cream", "yogurt", "yoghurt", "ghee", "parmesan",
+  "mozzarella", "cheddar", "feta", "ricotta", "mascarpone", "paneer", "whey",
+];
+const EGG = ["egg", "mayonnaise", "mayo", "meringue"];
+const PEANUT = ["peanut", "groundnut", "satay"];
+const NUT = [
+  ...PEANUT, "nut", "almond", "walnut", "pecan", "cashew", "pistachio", "hazelnut", "macadamia",
+  "pine nut", "brazil nut", "praline", "marzipan", "pesto",
+];
+const GLUTEN = [
+  "wheat", "flour", "bread", "breadcrumb", "pasta", "spaghetti", "penne", "fettuccine",
+  "macaroni", "orzo", "noodle", "barley", "rye", "couscous", "semolina", "bulgur", "farro",
+  "seitan", "tortilla", "cracker", "soy sauce",
+];
+const SOY = ["soy", "soya", "tofu", "tempeh", "edamame", "miso", "tamari"];
+const SESAME = ["sesame", "tahini", "hummus"];
+
+const PLANT = ["vegan", "vegetarian", "plant based", "meatless"];
+// Foods named after an ingredient they do not contain.
+const PLANT_MILK = /\b(?:coconut|almond|soy|soya|oat|rice|cashew)[\s-]+(?:milk|butter|cream|yogh?urt|cheese)\b/g;
+const NOT_DAIRY = /\b(?:peanut|cocoa|apple|seed|sunflower|hazelnut|pistachio) butter\b|\bcream of tartar\b|\bbutter (?:beans?|lettuce)\b/g;
+const NOT_EGG = /\b(?:flax|chia)[\s-]+eggs?\b|\begg replacer\b|\bas (?:an )?egg (?:substitute|replacement)\b/g;
+const NOT_WHEAT =
+  /\b(?:rice|almond|coconut|corn|chickpea|gram|oat|tapioca|potato|buckwheat|sorghum|glass)[\s-]+(?:flour|noodles?|pasta|tortillas?|crackers?|bread)\b/g;
+
+type Rule = { words: string[]; markers: string[]; except?: RegExp[] };
+
+const RULES: Record<string, Rule> = {
+  "vegetarian": { words: [...MEAT, ...FISH, ...SHELLFISH], markers: PLANT, except: [/\boyster mushrooms?\b/g] },
+  "vegan": {
+    words: [...MEAT, ...FISH, ...SHELLFISH, ...DAIRY, ...EGG, "honey"],
+    markers: [...PLANT, "dairy free", "non dairy"],
+    except: [PLANT_MILK, NOT_DAIRY, NOT_EGG, /\boyster mushrooms?\b/g],
+  },
+  "gluten-free": { words: GLUTEN, markers: ["gluten free"], except: [NOT_WHEAT] },
+  "dairy-free": {
+    words: DAIRY,
+    markers: ["dairy free", "non dairy", "vegan", "plant based"],
+    except: [PLANT_MILK, NOT_DAIRY],
+  },
+  "egg-free": { words: EGG, markers: ["egg free", "vegan"], except: [NOT_EGG] },
+  "nut-free": { words: NUT, markers: ["nut free"] },
+  "peanut-free": { words: PEANUT, markers: ["peanut free"] },
+  "soy-free": { words: SOY, markers: ["soy free"] },
+  "fish-free": { words: FISH, markers: ["fish free", "vegan", "vegetarian"] },
+  "shellfish-free": {
+    words: SHELLFISH,
+    markers: ["shellfish free", "vegan", "vegetarian"],
+    except: [/\boyster mushrooms?\b/g],
+  },
+  "sesame-free": { words: SESAME, markers: ["sesame free"] },
+};
+
+function conflicts(ingredient: string, { words, markers, except = [] }: Rule): boolean {
+  const marker = `(?:${markers.map((m) => m.replace(" ", "[\\s-]")).join("|")})`;
+  let text = normalize(ingredient);
+  // "soy sauce (gluten-free)" and "soy sauce, gluten-free" describe the whole item.
+  if (new RegExp(`\\(\\s*${marker}\\s*\\)|,\\s*${marker}\\s*$`).test(text)) return false;
+  // "vegan butter", "gluten-free soy sauce": the marker covers the food named after it.
+  text = text.replace(new RegExp(`\\b${marker}[\\s-]+[a-z]+(?:[\\s-]+(?:sauce|flour|milk|cheese))?`, "g"), "");
+  for (const pattern of except) text = text.replace(pattern, "");
+  return words.some((word) => wordPattern(word).test(text));
+}
+
+/**
+ * The first requested tag that an ingredient goes against, or null.
+ * Keyword matching only: it cannot show that a recipe is safe for an allergy.
+ */
+export function findTagConflicts(ingredients: string[], tags: readonly string[]): string | null {
+  return tags.find((tag) => RULES[tag] && ingredients.some((item) => conflicts(item, RULES[tag]))) ?? null;
+}
