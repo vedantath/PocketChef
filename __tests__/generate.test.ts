@@ -1,7 +1,7 @@
 import { type AIClient, checkInput, generateRecipe } from '../supabase/functions/generate-recipe/generate';
 import { parseRecipe } from '../supabase/functions/generate-recipe/recipe';
 
-const input = { ingredients: 'egg', mealType: 'dinner', complexity: 'easy', servings: 2 } as const;
+const input = { ingredients: 'egg', mealType: 'dinner', complexity: 'easy', servings: 2, dietaryTags: [] as never[] } as const;
 const omelette = { title: 'Omelette', ingredients: ['2 eggs'], instructions: ['Cook until set.'] };
 
 type Reply = { recipe?: object; finish?: string; refusal?: string; flagged?: boolean[] };
@@ -80,4 +80,12 @@ it.each([
 
 it('drops numbers the database would refuse', () => {
   expect(parseRecipe(JSON.stringify({ ...omelette, calories: 1e9 }), input)?.calories).toBeNull();
+});
+
+it('rejects a recipe that goes against a dietary tag', async () => {
+  const { client } = fakeClient();
+  await expect(generateRecipe(client, { ...input, dietaryTags: ['egg-free'] })).resolves.toMatchObject({
+    ok: false,
+    reason: 'tag conflict: egg-free',
+  });
 });
