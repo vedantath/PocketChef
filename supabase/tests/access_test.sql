@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(27);
+select plan(33);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'a@test.local', '{"display_name":"A"}'),
@@ -120,6 +120,25 @@ select is((select count(*) from public.ip_generation_credits
            where day < (now() at time zone 'utc')::date)::int, 0, 'old addresses are deleted');
 set local role authenticated;
 select throws_ok('select * from public.ip_generation_credits', '42501', null, 'clients cannot read addresses');
+
+-- Refunds give an attempt back, never below zero, and only the service role can ask.
+select throws_ok($$select public.refund_generation_credit('22222222-2222-2222-2222-222222222222')$$,
+  '42501', null, 'clients cannot refund themselves');
+reset role;
+delete from public.generation_credits;
+delete from public.ip_generation_credits;
+select is(public.consume_generation_credit('22222222-2222-2222-2222-222222222222', '192.0.2.1'),
+          'ok', 'a credit is used before refunding');
+select public.refund_generation_credit('22222222-2222-2222-2222-222222222222', '192.0.2.1');
+select is((select count from public.generation_credits
+           where user_id = '22222222-2222-2222-2222-222222222222'), 0, 'a refund returns the user credit');
+select is((select count from public.ip_generation_credits where network = '192.0.2.1'), 0,
+          'a refund returns the network credit');
+select public.refund_generation_credit('22222222-2222-2222-2222-222222222222', '192.0.2.1');
+select is((select count from public.generation_credits
+           where user_id = '22222222-2222-2222-2222-222222222222'), 0, 'refunds never go below zero');
+select lives_ok($$select public.refund_generation_credit('22222222-2222-2222-2222-222222222222', 'not-an-ip')$$,
+  'a malformed address does not break a refund');
 
 select * from finish();
 rollback;

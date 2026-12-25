@@ -10,7 +10,8 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "export": "expo export -p web"
+    "export": "expo export -p web",
+    "eval": "node --experimental-strip-types evals/generate.ts"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
@@ -53,7 +54,9 @@
     "testTimeout": 30000,
     "collectCoverageFrom": [
       "src/**/*.{ts,tsx}",
-      "supabase/functions/**/recipe.ts"
+      "supabase/functions/**/recipe.ts",
+      "supabase/functions/**/generate.ts",
+      "supabase/functions/_shared/*.ts"
     ],
     "coverageThreshold": {
       "global": {
