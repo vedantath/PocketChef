@@ -96,9 +96,11 @@ sequenceDiagram
     Fn->>Fn: Validate input again, or 400
     Fn->>DB: consume_generation_credit(user id)
     DB-->>Fn: ok, or a limit (429 to the app)
+    Fn->>AI: Moderate the input, or 400
     Fn->>AI: System prompt and input
     AI-->>Fn: JSON reply
-    Fn->>Fn: Check the reply, or 502
+    Fn->>Fn: Check the reply and its safety, or 502
+    Fn->>AI: Moderate the reply, or 502
     Fn-->>App: Recipe (not saved yet)
     App-->>User: Show recipe
     opt User taps Save
@@ -116,12 +118,15 @@ sequenceDiagram
 
 **Cost is capped.** Each user gets 20 generations a day and each network 40, with 200 across all users. A Postgres function takes a lock while counting, so concurrent requests cannot slip past either limit.
 
+**Generated recipes are checked.** The ingredients and the reply go through OpenAI moderation and a list of rules for non-food items, toxic plants and undercooked poultry. If a check cannot run, no recipe is returned. The rules catch known hazards only.
+
 **Validation is shared.** The app and the Edge Function import the same [input rules](supabase/functions/generate-recipe/recipe.ts).
 
 ## Testing
 
 - **App:** Jest and React Native Testing Library cover validation, error messages, owner-only controls and feed search failures.
 - **Database:** [pgTAP tests](supabase/tests/access_test.sql) act as two different users and a signed-out visitor to check the access rules.
+- **Model behaviour:** `npm run eval` sends adversarial ingredients to the real model. It needs `OPENAI_API_KEY` in your shell, costs a little and is not part of CI.
 - **CI:** every pull request runs lint, type checking, tests, a web build, an Edge Function type check and the database tests.
 
 ## Run it locally
@@ -188,4 +193,4 @@ npx eas-cli build --platform android --profile preview   # installable APK
 
 Planned features are tracked in [issues](https://github.com/vedantath/PocketChef/issues).
 
-Nutrition figures are AI estimates, and recipes are not checked for allergens or food safety.
+Nutrition figures are AI estimates. Recipes are not checked for allergens, and the food safety checks cannot guarantee that a recipe is safe.

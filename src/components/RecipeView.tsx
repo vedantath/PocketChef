@@ -20,6 +20,9 @@ export function RecipeView({ recipe, actions }: { recipe: Recipe; actions?: Reac
         <Text variant="bodyMedium">{recipeSummary(recipe)}</Text>
       </View>
       {actions}
+      <Text variant="bodySmall">
+        AI-generated. Nutrition is estimated. Check ingredients for allergens and cook food to a safe temperature.
+      </Text>
       <NutritionCard calories={recipe.calories} macros={recipe.macros} />
 
       <Text variant="titleMedium" accessibilityRole="header">
