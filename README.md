@@ -170,6 +170,25 @@ supabase functions deploy generate-recipe publish-recipe
 
 In the Supabase dashboard, turn "Confirm email" off unless you have set up custom SMTP, because the built-in email service only reaches your own team.
 
+## Moderating the feed
+
+Users can report a recipe or block its author. Reports are only visible from the Supabase SQL editor:
+
+```sql
+-- Reported recipes, most reported first
+select r.id, r.title, count(*) as reports, array_agg(distinct p.reason) as reasons
+from public.recipe_reports p
+join public.recipes r on r.id = p.recipe_id
+where r.hidden_at is null
+group by r.id
+order by reports desc;
+
+-- Hide one from everyone but its owner
+update public.recipes set hidden_at = now() where id = '<recipe id>';
+```
+
+Nothing is hidden automatically. A copy that someone saved before a recipe was hidden stays theirs.
+
 ## Deploy
 
 ```bash
@@ -193,7 +212,6 @@ npx eas-cli build --platform android --profile preview   # installable APK
 ## Known limitations and roadmap
 
 - No email verification or password reset yet ([#2](https://github.com/vedantath/PocketChef/issues/2))
-- No reporting or blocking on the public feed ([#4](https://github.com/vedantath/PocketChef/issues/4))
 - Not yet published to the app stores ([#3](https://github.com/vedantath/PocketChef/issues/3))
 - The demo runs on Supabase's free tier, which pauses after about a week of low activity
 
