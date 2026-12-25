@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(18);
+select plan(21);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'a@test.local', '{"display_name":"A"}'),
@@ -28,6 +28,12 @@ select results_eq('select title from public.recipes order by title', array['A pu
 
 update public.recipes set is_public = false;
 delete from public.recipes;
+
+select results_eq('select id from public.profiles',
+                  array['22222222-2222-2222-2222-222222222222'::uuid], 'a user sees only their own profile');
+
+update public.profiles set display_name = 'changed';
+delete from public.profiles where id = '11111111-1111-1111-1111-111111111111';
 
 select throws_ok(
   $$insert into public.recipes (user_id, title, ingredients, instructions)
@@ -79,6 +85,11 @@ select lives_ok($$update public.recipes set is_public = true where title = 'copy
 update public.recipes set is_public = false where title = 'copy';
 
 reset role;
+select results_eq(
+  $$select display_name from public.profiles where id = '11111111-1111-1111-1111-111111111111'$$,
+  array['A'], 'another user cannot change or delete a profile');
+select is((select relrowsecurity from pg_class where oid = 'public.profiles'::regclass), true,
+          'row level security is on for profiles');
 select results_eq(
   $$select title from public.recipes where user_id = '11111111-1111-1111-1111-111111111111' order by title$$,
   array['A private', 'A public'], 'another user cannot delete');
