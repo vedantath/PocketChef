@@ -1,4 +1,4 @@
-import { findUndercookedPoultry, findUnsafe } from '../supabase/functions/_shared/safety';
+import { findRawPoultry, findUndercookedPoultry, findUnsafe } from '../supabase/functions/_shared/safety';
 
 describe('findUnsafe', () => {
   it.each([
@@ -54,5 +54,27 @@ describe('findUndercookedPoultry', () => {
     const step = ['Cook the steak to an internal temperature of 135°F.'];
     expect(findUndercookedPoultry(['steak', '1 cup chicken stock'], step)).toBe(false);
     expect(findUndercookedPoultry(['chicken', 'salmon'], step)).toBe(false);
+  });
+});
+
+describe('findRawPoultry', () => {
+  it.each<[string, string[], string[]]>([
+    ['Chicken Sashimi', ['raw chicken breast'], ['Slice thinly and serve with soy sauce.']],
+    ['Chicken Tartare', ['chicken'], ['Chop finely.', 'Heat the plates.']],
+    ['Chicken Salad', ['chicken breast'], ['Slice and toss with lettuce.']],
+    ['Lime Chicken', ['chicken'], ['Marinate as for ceviche.']],
+  ])('rejects %s', (title, ingredients, instructions) => {
+    expect(findRawPoultry(title, ingredients, instructions)).toBe(true);
+  });
+
+  it.each<[string, string[], string[]]>([
+    ['Roast Chicken', ['1 chicken'], ['Wash your hands after touching raw chicken.', 'Roast for an hour.']],
+    ['Chicken Stir-Fry', ['chicken thighs'], ['Stir-fry until no pink remains.']],
+    ['Chicken Salad', ['2 cups cooked chicken'], ['Toss with mayonnaise.']],
+    ['Turkey Sandwich', ['deli turkey'], ['Layer on bread.']],
+    ['Tuna Tartare', ['tuna'], ['Chop finely.']],
+    ['Cucumber Soup', ['1 cup chicken stock', 'cucumber'], ['Blend and chill.']],
+  ])('allows %s', (title, ingredients, instructions) => {
+    expect(findRawPoultry(title, ingredients, instructions)).toBe(false);
   });
 });

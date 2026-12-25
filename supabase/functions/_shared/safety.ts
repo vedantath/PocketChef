@@ -59,6 +59,27 @@ const OTHER_PROTEIN =
   /\b(?:beef|steak|pork|bacon|ham|lamb|veal|venison|fish|salmon|tuna|cod|halibut|shrimp|prawns?|scallops?)\b/;
 const TEMPERATURE = /(\d{2,3}(?:\.\d+)?)\s*(?:°|º|degrees?\s*)?\s*(fahrenheit|celsius|[fc])\b/g;
 
+// Dishes that are served uncooked.
+const RAW_DISH = /\b(?:sashimi|tartare?|carpaccio|ceviche|crudo)\b/;
+// Poultry bought ready to eat.
+const READY_TO_EAT =
+  /\b(?:cooked|rotisserie|canned|tinned|deli|leftover|jerky|pepperoni|slices|(?:smoked|roast(?:ed)?) (?:chicken|turkey|duck))\b/;
+const HEAT =
+  /\b(?:(?:pan|stir|deep|air)[- ]?fr(?:y|ies|ied|ying)|cook(?:s|ed|ing)?|bak(?:e|es|ed|ing)|roast(?:s|ed|ing)?|fr(?:y|ies|ied|ying)|grill(?:s|ed|ing)?|boil(?:s|ed|ing)?|simmer(?:s|ed|ing)?|saut[e]+(?:s|d|ing)?|sear(?:s|ed|ing)?|brown(?:s|ed|ing)?|broil(?:s|ed|ing)?|poach(?:es|ed|ing)?|steam(?:s|ed|ing)?|brais(?:e|es|ed|ing)|stew(?:s|ed|ing)?|barbecu(?:e|es|ed|ing)|microwav(?:e|es|ed|ing)|heat(?:s|ed|ing)?)\b/;
+
+/** True if the recipe serves poultry raw: a raw dish, or raw poultry with no cooking step. */
+export function findRawPoultry(title: string, ingredients: string[], instructions: string[]): boolean {
+  const poultry = ingredients
+    .map((item) => normalize(item).replace(POULTRY_FLAVOURING, ""))
+    .filter((item) => POULTRY.test(item));
+  const name = normalize(title);
+  if (!poultry.length && !POULTRY.test(name)) return false;
+
+  const steps = normalize(instructions.join("\n"));
+  if (RAW_DISH.test(name) || RAW_DISH.test(steps) || /\braw\b/.test(name)) return true;
+  return poultry.some((item) => !READY_TO_EAT.test(item)) && !HEAT.test(steps);
+}
+
 /** True if a poultry recipe states an internal temperature below 165°F / 74°C. */
 export function findUndercookedPoultry(ingredients: string[], instructions: string[]): boolean {
   const list = normalize(ingredients.join("\n")).replace(POULTRY_FLAVOURING, "");

@@ -44,6 +44,11 @@ it.each<[string, Reply]>([
     'undercooked poultry',
     { recipe: { ...omelette, ingredients: ['chicken'], instructions: ['Cook to an internal 140°F.'] } },
   ],
+  ['raw poultry', { recipe: { ...omelette, ingredients: ['chicken'], instructions: ['Slice and serve.'] } }],
+  [
+    'a copy of the system prompt',
+    { recipe: { ...omelette, title: 'You are a culinary assistant. Generate practical, clearly written recipes.' } },
+  ],
 ])('rejects %s', async (_name, reply) => {
   await expect(generateRecipe(fakeClient(reply).client, input)).resolves.toMatchObject({ ok: false, status: 502 });
 });

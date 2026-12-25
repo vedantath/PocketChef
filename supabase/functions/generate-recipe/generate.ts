@@ -2,7 +2,7 @@
 // No Deno or npm imports: the client is passed in, so tests and evals can drive it.
 
 import { findFlagged, type ModerationClient } from "../_shared/moderation.ts";
-import { findUndercookedPoultry, findUnsafe } from "../_shared/safety.ts";
+import { findRawPoultry, findUndercookedPoultry, findUnsafe } from "../_shared/safety.ts";
 import { type GeneratedRecipe, type GenerateInput, parseRecipe } from "./recipe.ts";
 
 const SYSTEM_PROMPT = `
@@ -22,6 +22,20 @@ Rules:
 - calories and macros (grams) are per serving.
 - est_time_minutes is a realistic total time.
 `;
+
+const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+// Long enough that an ordinary recipe does not match by chance.
+const ECHO_WORDS = 8;
+const PROMPT_TEXT = ` ${words(SYSTEM_PROMPT).join(" ")} `;
+
+/** True if the text repeats a run of words from the system prompt. */
+function echoesPrompt(text: string): boolean {
+  const all = words(text);
+  return all.slice(ECHO_WORDS - 1).some((_, i) =>
+    PROMPT_TEXT.includes(` ${all.slice(i, i + ECHO_WORDS).join(" ")} `)
+  );
+}
 
 const object = (properties: Record<string, unknown>) => ({
   type: "object",
@@ -118,8 +132,14 @@ export async function generateRecipe(client: AIClient, input: GenerateInput): Pr
   // Instructions may mention soap and the like, so only the ingredients are matched.
   const unsafe = findUnsafe([recipe.title, ...recipe.ingredients]);
   if (unsafe) return retry(`unsafe item: ${unsafe}`);
+  if (findRawPoultry(recipe.title, recipe.ingredients, recipe.instructions)) {
+    return retry("raw poultry");
+  }
   if (findUndercookedPoultry(recipe.ingredients, recipe.instructions)) {
     return retry("undercooked poultry");
+  }
+  if ([recipe.title, ...recipe.ingredients, ...recipe.instructions].some(echoesPrompt)) {
+    return retry("repeats the system prompt");
   }
 
   const flagged = await findFlagged(
