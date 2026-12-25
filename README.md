@@ -8,6 +8,16 @@ Tell it what's in your kitchen and it writes a recipe. Save the ones you like, o
 
 One TypeScript codebase for web, Android and iOS, built with Expo and Supabase.
 
+## Demo
+
+<p align="center">
+  <img src="docs/demo.gif" width="300" alt="Entering ingredients, generating a recipe, scrolling through it and saving it">
+</p>
+
+| Recipe | Saved | Public feed | Dark theme |
+| --- | --- | --- | --- |
+| <img src="docs/recipe.png" width="200" alt="Generated recipe with nutrition per serving"> | <img src="docs/saved.png" width="200" alt="List of saved recipes"> | <img src="docs/feed.png" width="200" alt="Searchable public feed"> | <img src="docs/recipe-dark.png" width="200" alt="Saved recipe in the dark theme"> |
+
 ## Features
 
 - Generate a recipe from your ingredients, choosing meal type, complexity and servings, with estimated nutrition per serving
