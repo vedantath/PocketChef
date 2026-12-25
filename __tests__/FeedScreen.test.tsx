@@ -2,7 +2,7 @@ import { act, render, screen, userEvent } from '@testing-library/react-native';
 import React from 'react';
 import { PaperProvider } from 'react-native-paper';
 
-import { listPublicRecipes } from '../src/lib/recipes';
+import { hasBlocks, listPublicRecipes, unblockAll } from '../src/lib/recipes';
 import FeedScreen from '../src/screens/FeedScreen';
 
 jest.mock('expo-router', () => {
@@ -14,7 +14,12 @@ jest.mock('expo-router', () => {
     DefaultTheme: {},
   };
 });
-jest.mock('../src/lib/recipes', () => ({ listPublicRecipes: jest.fn() }));
+jest.mock('../src/lib/auth', () => ({ useUserId: () => 'me' }));
+jest.mock('../src/lib/recipes', () => ({
+  listPublicRecipes: jest.fn(),
+  hasBlocks: jest.fn(async () => false),
+  unblockAll: jest.fn(async () => {}),
+}));
 
 const rows = [{ id: '1', title: 'Fried Rice', ingredients: [], instructions: [] }];
 
@@ -34,4 +39,17 @@ it('shows the error, not the previous rows, when a new search fails', async () =
   expect(await screen.findByText('Boom')).toBeOnTheScreen();
   expect(screen.queryByText('Fried Rice')).not.toBeOnTheScreen();
   expect(screen.queryByText('No recipes match your search.')).not.toBeOnTheScreen();
+});
+
+it('offers to unblock only when someone is blocked', async () => {
+  jest.mocked(listPublicRecipes).mockResolvedValue(rows);
+  jest.mocked(hasBlocks).mockResolvedValueOnce(true);
+  await render(
+    <PaperProvider>
+      <FeedScreen />
+    </PaperProvider>
+  );
+  await userEvent.setup().press(await screen.findByText('Unblock all authors'));
+  expect(unblockAll).toHaveBeenCalledWith('me');
+  expect(screen.queryByText('Unblock all authors')).not.toBeOnTheScreen();
 });

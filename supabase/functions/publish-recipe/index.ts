@@ -26,12 +26,15 @@ Deno.serve(async (req: Request) => {
     // The service role skips row level security, so filter by owner here.
     const { data: recipe, error: loadError } = await admin
       .from("recipes")
-      .select("title, ingredients, instructions, is_public")
+      .select("title, ingredients, instructions, is_public, hidden_at")
       .eq("id", id)
       .eq("user_id", user)
       .maybeSingle();
     if (loadError) throw loadError;
     if (!recipe) return json(404, { error: "This recipe isn't available." });
+    if (recipe.hidden_at) {
+      return json(403, { error: "This recipe was hidden by moderation and can't be shared." });
+    }
     if (recipe.is_public) return json(200, { is_public: true });
 
     const { data: allowed, error: creditError } = await admin.rpc("consume_publish_credit", {
