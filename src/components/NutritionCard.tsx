@@ -1,53 +1,46 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { Card } from 'react-native-paper';
+import { StyleSheet, View } from 'react-native';
+import { Card, Text, useTheme } from 'react-native-paper';
+import type { Recipe } from '../types/recipe';
 
-type Macros = { protein?: number | null; carbs?: number | null; fat?: number | null } | null | undefined;
+type Props = { calories?: Recipe['calories']; macros?: Recipe['macros'] };
 
-function NutritionCard({ calories, macros }: { calories?: number | null; macros?: Macros }) {
-  const protein = macros && typeof macros === 'object' ? macros.protein : null;
-  const carbs   = macros && typeof macros === 'object' ? macros.carbs   : null;
-  const fat     = macros && typeof macros === 'object' ? macros.fat     : null;
-
-  const hasAny =
-    typeof calories === 'number' ||
-    typeof protein === 'number' ||
-    typeof carbs === 'number' ||
-    typeof fat === 'number';
+function NutritionCard({ calories, macros }: Props) {
+  const { colors } = useTheme();
+  const rows = [
+    { label: 'Calories', value: calories, unit: 'cal' },
+    { label: 'Protein', value: macros?.protein, unit: 'g' },
+    { label: 'Carbs', value: macros?.carbs, unit: 'g' },
+    { label: 'Fat', value: macros?.fat, unit: 'g' },
+  ];
+  if (rows.every((row) => typeof row.value !== 'number')) return null;
 
   return (
-    <Card style={styles.card} mode="outlined">
-      <Card.Title title="Nutrition" titleStyle={{ color: 'black' }} />
-      <Card.Content>
-        {!hasAny ? (
-          <Text style={styles.muted}>No nutrition data yet.</Text>
-        ) : (
-          <View style={{ gap: 6 }}>
-            <Row label="Calories" value={typeof calories === 'number' ? `${calories} cal` : '—'} />
-            <Row label="Protein"  value={typeof protein  === 'number' ? `${protein} g`  : '—'} />
-            <Row label="Carbs"    value={typeof carbs    === 'number' ? `${carbs} g`    : '—'} />
-            <Row label="Fat"      value={typeof fat      === 'number' ? `${fat} g`      : '—'} />
-          </View>
-        )}
+    <Card mode="contained" style={styles.card}>
+      <Card.Content style={styles.content}>
+        <Text variant="titleSmall">Nutrition per serving</Text>
+        <View style={styles.row}>
+          {rows.map((row) => (
+            <View key={row.label} style={styles.cell}>
+              <Text variant="titleMedium">
+                {typeof row.value === 'number' ? `${row.value} ${row.unit}` : '—'}
+              </Text>
+              <Text variant="labelMedium" style={{ color: colors.onSurfaceVariant }}>
+                {row.label}
+              </Text>
+            </View>
+          ))}
+        </View>
       </Card.Content>
     </Card>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.row}>
-      <Text>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  card: { marginTop: 16, borderRadius: 12, backgroundColor: '#FFFBFE' },
-  row: { flexDirection: 'row', justifyContent: 'space-between' },
-  value: { fontWeight: '600' },
-  muted: { color: '#888', fontStyle: 'italic' },
+  card: { borderRadius: 12 },
+  content: { gap: 12 },
+  row: { flexDirection: 'row', flexWrap: 'wrap' },
+  cell: { flexGrow: 1, flexBasis: '25%', alignItems: 'center' },
 });
 
 export default NutritionCard;

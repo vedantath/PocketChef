@@ -1,50 +1,32 @@
-import { Ionicons } from "@expo/vector-icons";
-import { Tabs } from "expo-router";
+import { Ionicons } from '@expo/vector-icons';
+import { Tabs } from 'expo-router';
+import React, { type ComponentProps } from 'react';
+import { IconButton } from 'react-native-paper';
+
+import { useToast } from '@/src/lib/toast';
+import { supabase } from '@/src/lib/supabase';
+
+const icon = (name: ComponentProps<typeof Ionicons>['name']) =>
+  function TabIcon({ color, size }: { color: unknown; size: number }) {
+    return <Ionicons name={name} color={color as string} size={size} />;
+  };
 
 export default function TabLayout() {
+  const toast = useToast();
+
+  const logOut = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) toast(error.message);
+  };
+
   return (
-    <Tabs screenOptions={{ headerShown: false }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: "Home",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home" color={color as string} size={size} />
-          ),
-        }}
-      />
-
-      {/* NEW Saved tab, between Home and Explore */}
-      <Tabs.Screen
-        name="saved"
-        options={{
-          title: "Saved",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="bookmarks" color={color as string} size={size} />
-          ),
-        }}
-      />
-
-      {/* NEW Feed tab, after Saved */}
-      <Tabs.Screen
-        name="feed"
-        options={{
-          title: "Feed",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="globe-outline" color={color as string} size={size} />
-          ),
-        }}
-      />
-
-      <Tabs.Screen
-        name="explore"
-        options={{
-          title: "Explore",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="paper-plane" color={color as string} size={size} />
-          ),
-        }}
-      />
+    <Tabs
+      screenOptions={{
+        headerRight: () => <IconButton icon="logout" accessibilityLabel="Log out" onPress={logOut} />,
+      }}>
+      <Tabs.Screen name="index" options={{ title: 'Cook', headerTitle: 'PocketChef', tabBarIcon: icon('restaurant') }} />
+      <Tabs.Screen name="saved" options={{ title: 'Saved', headerTitle: 'Saved recipes', tabBarIcon: icon('bookmarks') }} />
+      <Tabs.Screen name="feed" options={{ title: 'Feed', headerTitle: 'Public feed', tabBarIcon: icon('globe-outline') }} />
     </Tabs>
   );
 }
