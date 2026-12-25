@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(37);
+select plan(49);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'a@test.local', '{"display_name":"A"}'),
@@ -157,6 +157,44 @@ update public.generation_credits set publish_count = 50;
 select is(public.consume_publish_credit('22222222-2222-2222-2222-222222222222'), false,
           'publishing is limited per day');
 set local role authenticated;
+
+-- Reports, blocks and hidden recipes. User 1 owns a public recipe; user 2 is the other user.
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+select lives_ok($$insert into public.recipe_reports (reporter_id, recipe_id, reason)
+  values ('22222222-2222-2222-2222-222222222222', 'aaaaaaaa-0000-0000-0000-000000000002', 'spam')$$,
+  'can report a public recipe');
+select throws_ok($$insert into public.recipe_reports (reporter_id, recipe_id, reason)
+  values ('22222222-2222-2222-2222-222222222222', 'aaaaaaaa-0000-0000-0000-000000000001', 'spam')$$,
+  '42501', null, 'cannot report a private recipe');
+select throws_ok($$insert into public.recipe_reports (reporter_id, recipe_id, reason)
+  values ('11111111-1111-1111-1111-111111111111', 'aaaaaaaa-0000-0000-0000-000000000002', 'spam')$$,
+  '42501', null, 'cannot report as someone else');
+select throws_ok('select * from public.recipe_reports', '42501', null, 'reports cannot be read');
+select throws_ok($$insert into public.user_blocks (blocker_id, blocked_id)
+  values ('22222222-2222-2222-2222-222222222222', '22222222-2222-2222-2222-222222222222')$$,
+  '23514', null, 'cannot block yourself');
+select throws_ok($$insert into public.user_blocks (blocker_id, blocked_id)
+  values ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222')$$,
+  '42501', null, 'cannot block on behalf of someone else');
+insert into public.user_blocks (blocker_id, blocked_id)
+  values ('22222222-2222-2222-2222-222222222222', '11111111-1111-1111-1111-111111111111');
+select is((select count(*) from public.recipes where id = 'aaaaaaaa-0000-0000-0000-000000000002')::int, 0,
+          'a blocked author''s recipes disappear');
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+select is((select count(*) from public.user_blocks)::int, 0, 'blocks are private');
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+delete from public.user_blocks;
+select is((select count(*) from public.recipes where id = 'aaaaaaaa-0000-0000-0000-000000000002')::int, 1,
+          'unblocking brings them back');
+reset role;
+update public.recipes set hidden_at = now() where id = 'aaaaaaaa-0000-0000-0000-000000000002';
+set local role authenticated;
+select is((select count(*) from public.recipes where id = 'aaaaaaaa-0000-0000-0000-000000000002')::int, 0,
+          'a hidden recipe disappears for others');
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+select is((select count(*) from public.recipes where id = 'aaaaaaaa-0000-0000-0000-000000000002')::int, 1,
+          'its owner still sees it');
+select throws_ok($$update public.recipes set hidden_at = null$$, '42501', null, 'owners cannot unhide');
 
 select * from finish();
 rollback;

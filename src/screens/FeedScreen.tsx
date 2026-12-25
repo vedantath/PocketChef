@@ -1,13 +1,14 @@
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Searchbar } from 'react-native-paper';
+import { ActivityIndicator, Button, Searchbar } from 'react-native-paper';
 
 import { RecipeCard } from '../components/RecipeCard';
 import { Screen } from '../components/Screen';
 import { StateView } from '../components/StateView';
 import { errorMessage } from '../lib/errors';
-import { listPublicRecipes } from '../lib/recipes';
+import { useUserId } from '../lib/auth';
+import { hasBlocks, listPublicRecipes, unblockAll } from '../lib/recipes';
 import { useToast } from '../lib/toast';
 import type { Recipe } from '../types/recipe';
 
@@ -15,6 +16,8 @@ const PAGE = 20;
 
 export default function FeedScreen() {
   const toast = useToast();
+  const userId = useUserId();
+  const [blocking, setBlocking] = useState(false);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [items, setItems] = useState<Recipe[] | null>(null);
@@ -80,6 +83,23 @@ export default function FeedScreen() {
     }, [load])
   );
 
+  useFocusEffect(
+    useCallback(() => {
+      // Only decides whether to offer "Unblock all", so a failure can stay quiet.
+      hasBlocks().then(setBlocking, () => {});
+    }, [])
+  );
+
+  const unblock = async () => {
+    try {
+      await unblockAll(userId!);
+      setBlocking(false);
+      await load('reload');
+    } catch (e) {
+      toast(errorMessage(e));
+    }
+  };
+
   const refresh = async () => {
     setRefreshing(true);
     await load('reload');
@@ -96,6 +116,11 @@ export default function FeedScreen() {
   return (
     <Screen scroll={false}>
       <Searchbar placeholder="Search titles" value={search} onChangeText={setSearch} style={styles.search} />
+      {blocking ? (
+        <Button icon="account-check-outline" onPress={unblock} style={styles.unblock}>
+          Unblock all authors
+        </Button>
+      ) : null}
       {!items ? (
         error ? (
           <StateView message={error} actionLabel="Try again" onAction={() => load('reload')} />
@@ -134,6 +159,7 @@ export default function FeedScreen() {
 
 const styles = StyleSheet.create({
   search: { margin: 16, marginBottom: 0 },
+  unblock: { alignSelf: 'flex-end', marginHorizontal: 16 },
   list: { flexGrow: 1, padding: 16 },
   separator: { height: 8 },
   footer: { paddingVertical: 12 },

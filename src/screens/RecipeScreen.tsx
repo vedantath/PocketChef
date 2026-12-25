@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, Dialog, Portal, Switch, Text, useTheme } from 'react-native-paper';
 
+import { ModerationActions } from '../components/ModerationActions';
 import { RecipeView } from '../components/RecipeView';
 import { Screen } from '../components/Screen';
 import { StateView } from '../components/StateView';
@@ -84,7 +85,13 @@ export default function RecipeScreen() {
     });
 
   const actions = isOwner ? (
-    <View style={styles.ownerRow}>
+    <View style={styles.owner}>
+      {recipe.hidden_at ? (
+        <Text variant="bodyMedium" style={{ color: colors.error }}>
+          Hidden by moderation. Nobody else can see this recipe.
+        </Text>
+      ) : null}
+      <View style={styles.ownerRow}>
       <View style={styles.share}>
         <Switch
           accessibilityLabel="Public"
@@ -94,19 +101,23 @@ export default function RecipeScreen() {
         />
         <Text variant="bodyLarge">Public</Text>
       </View>
-      <Button icon="delete-outline" textColor={colors.error} onPress={() => setConfirming(true)} disabled={busy}>
-        Delete
-      </Button>
+        <Button icon="delete-outline" textColor={colors.error} onPress={() => setConfirming(true)} disabled={busy}>
+          Delete
+        </Button>
+      </View>
     </View>
   ) : (
-    <Button
-      mode="contained-tonal"
-      icon={saved ? 'check' : 'bookmark-outline'}
-      onPress={copy}
-      loading={busy}
-      disabled={busy || saved}>
-      {saved ? 'Saved' : 'Save to my recipes'}
-    </Button>
+    <View style={styles.owner}>
+      <Button
+        mode="contained-tonal"
+        icon={saved ? 'check' : 'bookmark-outline'}
+        onPress={copy}
+        loading={busy}
+        disabled={busy || saved}>
+        {saved ? 'Saved' : 'Save to my recipes'}
+      </Button>
+      <ModerationActions userId={userId!} recipeId={recipe.id!} authorId={recipe.user_id!} onBlocked={leave} />
+    </View>
   );
 
   return (
@@ -129,6 +140,7 @@ export default function RecipeScreen() {
 }
 
 const styles = StyleSheet.create({
+  owner: { gap: 8 },
   ownerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   share: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dialog: { width: '90%', maxWidth: 420, alignSelf: 'center' },
