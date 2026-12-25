@@ -50,6 +50,18 @@
   "private": true,
   "jest": {
     "preset": "jest-expo",
-    "testTimeout": 30000
+    "testTimeout": 30000,
+    "collectCoverageFrom": [
+      "src/**/*.{ts,tsx}",
+      "supabase/functions/**/recipe.ts"
+    ],
+    "coverageThreshold": {
+      "global": {
+        "statements": 40,
+        "branches": 40,
+        "functions": 35,
+        "lines": 40
+      }
+    }
   }
 }

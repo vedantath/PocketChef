@@ -1,0 +1,30 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    # These move together with the Expo SDK: upgrade them with `npx expo install --fix`.
+    ignore:
+      - dependency-name: expo
+      - dependency-name: "expo-*"
+      - dependency-name: "@expo/*"
+      - dependency-name: react
+      - dependency-name: react-dom
+      - dependency-name: react-native
+      - dependency-name: "react-native-*"
+      - dependency-name: "@react-native-async-storage/async-storage"
+      - dependency-name: "@types/react"
+      - dependency-name: "@types/jest"
+      - dependency-name: jest
+      - dependency-name: jest-expo
+      - dependency-name: eslint-config-expo
+      - dependency-name: typescript
+      - dependency-name: test-renderer
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
