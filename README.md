@@ -4,7 +4,7 @@ Tell it what's in your kitchen and it writes a recipe. Save the ones you like, o
 
 **Live app: [pocketchef.expo.app](https://pocketchef.expo.app)**
 
-[![CI](https://github.com/vedantath/PocketChef/actions/workflows/ci.yml/badge.svg)](https://github.com/vedantath/PocketChef/actions/workflows/ci.yml)
+[![Deploy production](https://github.com/vedantath/PocketChef/actions/workflows/deploy.yml/badge.svg)](https://github.com/vedantath/PocketChef/actions/workflows/deploy.yml)
 
 One TypeScript codebase for web, Android and iOS, built with Expo and Supabase.
 
@@ -87,7 +87,7 @@ Needs Supabase CLI 3.1 or later (older versions do not read `supabase/config.jso
 
 ```bash
 supabase link --project-ref <ref>
-supabase db push
+supabase db push --remote
 supabase secrets set OPENAI_API_KEY=...
 supabase functions deploy generate-recipe
 ```
