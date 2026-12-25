@@ -1,0 +1,92 @@
+name: Deploy production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, and never cancel one halfway through a migration.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  SUPABASE_CLI_VERSION: 3.8.0
+  EAS_CLI_VERSION: 28.5.0
+
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  backend:
+    needs: verify
+    # Spelled out because a skipped job inside `verify` would otherwise skip this one.
+    if: >-
+      !cancelled() && needs.verify.result == 'success' &&
+      github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+      - run: supabase link --project-ref "$PROJECT_REF"
+      - name: Show pending migrations
+        run: supabase db push --remote --dry-run
+      - name: Apply migrations
+        run: supabase db push --remote --yes
+      - name: Deploy Edge Function
+        run: supabase functions deploy generate-recipe --use-api --yes
+      # A preflight request is answered by the function itself, so this fails if it cannot boot.
+      - name: Smoke test Edge Function
+        run: >
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 30
+          -X OPTIONS "https://$PROJECT_REF.supabase.co/functions/v1/generate-recipe"
+
+  web:
+    needs: backend
+    if: ${{ !cancelled() && needs.backend.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_WEB_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Pull production variables from EAS
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes "eas-cli@$EAS_CLI_VERSION" env:pull --environment production --non-interactive
+      - name: Build
+        run: npm run export -- --clear
+      - name: Check the build points at this Supabase project
+        env:
+          PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: grep -rqF "$PROJECT_REF.supabase.co" dist
+      - name: Deploy to EAS Hosting
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: npx --yes "eas-cli@$EAS_CLI_VERSION" deploy --prod --environment production --non-interactive
+      - name: Smoke test website
+        if: vars.PRODUCTION_WEB_URL != ''
+        env:
+          URL: ${{ vars.PRODUCTION_WEB_URL }}
+        run: curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 30 --output /dev/null "$URL"
