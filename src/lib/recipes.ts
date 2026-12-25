@@ -73,10 +73,16 @@ export async function saveCopy(userId: string, source: Recipe): Promise<'saved' 
 }
 
 export async function setRecipePublic(id: string, isPublic: boolean): Promise<void> {
+  // Sharing is checked on the server first. Making a recipe private is not.
+  if (isPublic) {
+    const { error } = await supabase.functions.invoke('publish-recipe', { body: { id } });
+    if (error) throw new Error(await functionErrorMessage(error));
+    return;
+  }
   // select() + single() turns "no row was changed" into an error.
   const { error } = await supabase
     .from('recipes')
-    .update({ is_public: isPublic })
+    .update({ is_public: false })
     .eq('id', id)
     .select('id')
     .single();

@@ -1,20 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 import OpenAI from "npm:openai@7.82.1";
+import { corsHeaders, json, userId } from "../_shared/http.ts";
 import { checkInput, generateRecipe } from "./generate.ts";
 import { parseInput } from "./recipe.ts";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
-
-function json(status: number, body: unknown) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -27,12 +15,8 @@ Deno.serve(async (req: Request) => {
       { auth: { persistSession: false, autoRefreshToken: false } },
     );
 
-    // The public anon key is a valid JWT too, so require a real user.
-    const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "") ?? "";
-    const { data: auth, error: authError } = await admin.auth.getUser(token);
-    if (authError || !auth.user) {
-      return json(401, { error: "Please log in to generate recipes." });
-    }
+    const user = await userId(req, admin);
+    if (!user) return json(401, { error: "Please log in to generate recipes." });
 
     const input = parseInput(await req.json().catch(() => null));
     if (!input.ok) return json(400, { error: input.error });
@@ -45,7 +29,7 @@ Deno.serve(async (req: Request) => {
       req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? null;
 
     const { data: credit, error: creditError } = await admin.rpc("consume_generation_credit", {
-      p_user_id: auth.user.id,
+      p_user_id: user,
       p_ip: ip,
     });
     if (creditError) throw creditError;
@@ -72,7 +56,7 @@ Deno.serve(async (req: Request) => {
       // OpenAI failed, so the attempt does not count. Refusals and unusable replies do:
       // refunding those would allow unlimited paid calls.
       const { error } = await admin.rpc("refund_generation_credit", {
-        p_user_id: auth.user.id,
+        p_user_id: user,
         p_ip: ip,
       });
       if (error) console.error(error);

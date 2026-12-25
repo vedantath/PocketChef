@@ -18,6 +18,7 @@
   ],
   "exclude": [
     "node_modules",
-    "supabase/functions/generate-recipe/index.ts"
+    "supabase/functions/generate-recipe/index.ts",
+    "supabase/functions/publish-recipe/index.ts"
   ]
 }
