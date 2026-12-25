@@ -6,7 +6,7 @@ Tell it what's in your kitchen and it writes a recipe. Save the ones you like, o
 
 [![Deploy production](https://github.com/vedantath/PocketChef/actions/workflows/deploy.yml/badge.svg)](https://github.com/vedantath/PocketChef/actions/workflows/deploy.yml)
 
-One TypeScript codebase for web, Android and iOS, built with Expo and Supabase.
+TypeScript codebase for web, Android and iOS, built with Expo and Supabase.
 
 ## Demo
 
@@ -14,9 +14,23 @@ One TypeScript codebase for web, Android and iOS, built with Expo and Supabase.
   <img src="docs/demo.gif" width="300" alt="Entering ingredients, generating a recipe, scrolling through it and saving it">
 </p>
 
-| Recipe | Saved | Public feed | Dark theme |
-| --- | --- | --- | --- |
+| Recipe                                                                                    | Saved                                                              | Public feed                                                        | Dark theme                                                                        |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
 | <img src="docs/recipe.png" width="200" alt="Generated recipe with nutrition per serving"> | <img src="docs/saved.png" width="200" alt="List of saved recipes"> | <img src="docs/feed.png" width="200" alt="Searchable public feed"> | <img src="docs/recipe-dark.png" width="200" alt="Saved recipe in the dark theme"> |
+
+## Tech stack
+
+| Layer              | Technology                                                             |
+| ------------------ | ---------------------------------------------------------------------- |
+| Language           | TypeScript 6                                                           |
+| App                | Expo SDK 58, React Native 0.88, React 19, React Native Web             |
+| Navigation and UI  | Expo Router, React Native Paper                                        |
+| Client data        | supabase-js; sessions in AsyncStorage (mobile) or localStorage (web)   |
+| Backend            | Supabase Auth, Postgres with row level security, Edge Functions (Deno) |
+| AI                 | OpenAI `gpt-4o-mini`                                                   |
+| Testing            | Jest, React Native Testing Library, pgTAP                              |
+| CI/CD              | GitHub Actions, CodeQL, Dependabot                                     |
+| Hosting and builds | EAS Hosting (web), EAS Build (mobile)                                  |
 
 ## Features
 
@@ -29,29 +43,70 @@ One TypeScript codebase for web, Android and iOS, built with Expo and Supabase.
 ## Architecture
 
 ```mermaid
-flowchart LR
-    App["Expo app<br/>web, Android, iOS"]
-    subgraph Supabase
-        Auth
-        DB[("Postgres<br/>row level security")]
-        Fn["Edge Function<br/>generate-recipe"]
+flowchart TB
+    subgraph Client["Expo app: web, Android, iOS"]
+        UI["<b>Screens and auth guard</b><br/>Log in, Sign up, Cook, Saved, Feed, Recipe"]
+        SDK["<b>Data access and supabase-js</b><br/>session kept on the device"]
+        UI --> SDK
     end
-    OpenAI["OpenAI API"]
 
-    App -- sign in --> Auth
-    App -- read and write recipes --> DB
-    App -- generate --> Fn
-    Fn -- verify user --> Auth
-    Fn -- use a daily credit --> DB
-    Fn --> OpenAI
+    subgraph Services["Supabase services"]
+        Auth["<b>Auth</b><br/>email and password"]
+        API["<b>Data API</b><br/>runs as the signed-in user"]
+        Fn["<b>Edge Function</b><br/>generate-recipe<br/>checks the user with Auth"]
+    end
+
+    subgraph DB["Supabase Postgres"]
+        Users[("<b>auth.users, profiles</b><br/>profile created on sign-up")]
+        Recipes[("<b>recipes</b><br/>row level security<br/>500 per user")]
+        Credits[("<b>generation_credits</b><br/>20 a day each<br/>200 a day in total")]
+    end
+
+    OpenAI["<b>OpenAI API</b><br/>gpt-4o-mini"]
+
+    SDK -- "sign in" --> Auth
+    SDK -- "recipes" --> API
+    SDK -- "generate" --> Fn
+
+    Auth --> Users
+    API --> Recipes
+    Fn -- "1. use a credit" --> Credits
+    Fn -- "2. prompt" --> OpenAI
 ```
 
-| Layer | Technology |
-| --- | --- |
-| App | Expo SDK 58, React Native, Expo Router, React Native Paper, TypeScript |
-| Backend | Supabase Auth, Postgres, Edge Functions (Deno) |
-| AI | OpenAI `gpt-4o-mini` |
-| Delivery | GitHub Actions, EAS Hosting and EAS Build |
+Recipe reads and writes go straight from the app to the database. Only generation passes through the Edge Function:
+
+<details>
+<summary>Sequence diagram: generating and saving a recipe</summary>
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant App
+    participant Fn as Edge Function
+    participant Auth as Supabase Auth
+    participant DB as Postgres
+    participant AI as OpenAI
+
+    User->>App: Ingredients, meal type, complexity, servings
+    App->>App: Validate input
+    App->>Fn: POST generate-recipe with access token
+    Fn->>Auth: Who owns this token?
+    Auth-->>Fn: User, or 401 to the app
+    Fn->>Fn: Validate input again, or 400
+    Fn->>DB: consume_generation_credit(user id)
+    DB-->>Fn: ok, or a limit (429 to the app)
+    Fn->>AI: System prompt and input
+    AI-->>Fn: JSON reply
+    Fn->>Fn: Check the reply, or 502
+    Fn-->>App: Recipe (not saved yet)
+    App-->>User: Show recipe
+    opt User taps Save
+        App->>DB: Insert recipe through the Data API
+    end
+```
+
+</details>
 
 ## Engineering decisions
 
@@ -116,13 +171,13 @@ npx eas-cli build --platform android --profile preview   # installable APK
 
 ## Project layout
 
-| Path | Contents |
-| --- | --- |
-| `app/` | Routes |
-| `src/screens/`, `src/components/` | UI |
-| `src/lib/` | Session, data access and error handling |
-| `supabase/` | Migrations, database tests and the Edge Function |
-| `__tests__/` | App tests |
+| Path                              | Contents                                         |
+| --------------------------------- | ------------------------------------------------ |
+| `app/`                            | Routes                                           |
+| `src/screens/`, `src/components/` | UI                                               |
+| `src/lib/`                        | Session, data access and error handling          |
+| `supabase/`                       | Migrations, database tests and the Edge Function |
+| `__tests__/`                      | App tests                                        |
 
 ## Known limitations and roadmap
 
