@@ -54,6 +54,7 @@ flowchart TB
         Auth["<b>Auth</b><br/>email and password"]
         API["<b>Data API</b><br/>runs as the signed-in user"]
         Fn["<b>Edge Function</b><br/>generate-recipe<br/>checks the user with Auth"]
+        Pub["<b>Edge Function</b><br/>publish-recipe<br/>checks before sharing"]
     end
 
     subgraph DB["Supabase Postgres"]
@@ -67,14 +68,17 @@ flowchart TB
     SDK -- "sign in" --> Auth
     SDK -- "recipes" --> API
     SDK -- "generate" --> Fn
+    SDK -- "share" --> Pub
 
     Auth --> Users
     API --> Recipes
     Fn -- "1. use a credit" --> Credits
     Fn -- "2. prompt" --> OpenAI
+    Pub -- "moderate" --> OpenAI
+    Pub -- "make public" --> Recipes
 ```
 
-Recipe reads and writes go straight from the app to the database. Only generation passes through the Edge Function:
+Recipe reads and writes go straight from the app to the database. Only generating and sharing pass through Edge Functions:
 
 <details>
 <summary>Sequence diagram: generating and saving a recipe</summary>
@@ -120,6 +124,8 @@ sequenceDiagram
 
 **Generated recipes are checked.** The ingredients and the reply go through OpenAI moderation and a list of rules for non-food items, toxic plants and undercooked poultry. If a check cannot run, no recipe is returned. The rules catch known hazards only.
 
+**Sharing is checked.** A recipe reaches the public feed only through the `publish-recipe` function, which runs the same safety rules and moderation on it. The database refuses to let a client share one directly.
+
 **Validation is shared.** The app and the Edge Function import the same [input rules](supabase/functions/generate-recipe/recipe.ts).
 
 ## Testing
@@ -159,7 +165,7 @@ Needs Supabase CLI 3.1 or later (older versions do not read `supabase/config.jso
 supabase link --project-ref <ref>
 supabase db push --remote
 supabase secrets set OPENAI_API_KEY=...
-supabase functions deploy generate-recipe
+supabase functions deploy generate-recipe publish-recipe
 ```
 
 In the Supabase dashboard, turn "Confirm email" off unless you have set up custom SMTP, because the built-in email service only reaches your own team.

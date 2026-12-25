@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(33);
+select plan(37);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'a@test.local', '{"display_name":"A"}'),
@@ -81,8 +81,13 @@ select throws_ok(
 select throws_ok($$update public.recipes set title = 'x' where title = 'copy'$$,
   '42501', null, 'only sharing can be changed');
 
-select lives_ok($$update public.recipes set is_public = true where title = 'copy'$$, 'can share own recipe');
-update public.recipes set is_public = false where title = 'copy';
+select throws_ok($$update public.recipes set is_public = true where title = 'copy'$$,
+  '42501', 'Update the app to share recipes.', 'clients cannot share without the check');
+reset role;
+update public.recipes set is_public = true where title = 'copy';
+set local role authenticated;
+select lives_ok($$update public.recipes set is_public = false where title = 'copy'$$,
+  'can make own recipe private');
 
 reset role;
 select results_eq(
@@ -139,6 +144,19 @@ select is((select count from public.generation_credits
            where user_id = '22222222-2222-2222-2222-222222222222'), 0, 'refunds never go below zero');
 select lives_ok($$select public.refund_generation_credit('22222222-2222-2222-2222-222222222222', 'not-an-ip')$$,
   'a malformed address does not break a refund');
+
+-- Publish attempts have their own daily limit.
+set local role authenticated;
+select throws_ok($$select public.consume_publish_credit('22222222-2222-2222-2222-222222222222')$$,
+  '42501', null, 'clients cannot call the publish quota');
+reset role;
+delete from public.generation_credits;
+select is(public.consume_publish_credit('22222222-2222-2222-2222-222222222222'), true,
+          'a first publish is allowed');
+update public.generation_credits set publish_count = 50;
+select is(public.consume_publish_credit('22222222-2222-2222-2222-222222222222'), false,
+          'publishing is limited per day');
+set local role authenticated;
 
 select * from finish();
 rollback;
