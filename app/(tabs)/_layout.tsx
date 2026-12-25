@@ -9,7 +9,7 @@ export default function TabLayout() {
         options={{
           title: "Home",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home" color={color} size={size} />
+            <Ionicons name="home" color={color as string} size={size} />
           ),
         }}
       />
@@ -20,7 +20,7 @@ export default function TabLayout() {
         options={{
           title: "Saved",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="bookmarks" color={color} size={size} />
+            <Ionicons name="bookmarks" color={color as string} size={size} />
           ),
         }}
       />
@@ -31,7 +31,7 @@ export default function TabLayout() {
         options={{
           title: "Feed",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="globe-outline" color={color} size={size} />
+            <Ionicons name="globe-outline" color={color as string} size={size} />
           ),
         }}
       />
@@ -41,7 +41,7 @@ export default function TabLayout() {
         options={{
           title: "Explore",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="paper-plane" color={color} size={size} />
+            <Ionicons name="paper-plane" color={color as string} size={size} />
           ),
         }}
       />

@@ -8,16 +8,13 @@
 // import { Link } from 'expo-router';
 
 import { RootNavigator } from '@/src/navigation/RootNavigator';
-import { NavigationIndependentTree } from '@react-navigation/native';
 import React from 'react';
 import { Provider as PaperProvider } from 'react-native-paper';
 
 export default function HomeScreen() {
   return (
     <PaperProvider>
-      <NavigationIndependentTree>
-        <RootNavigator />
-      </NavigationIndependentTree>
+      <RootNavigator />
     </PaperProvider>
   );
 }

@@ -130,7 +130,7 @@ const FeedTab: React.FC<Props> = ({ navigation }) => {
               <View style={{ paddingVertical: 10, alignItems: 'center' }}>
                 <ActivityIndicator />
               </View>
-            ) : null
+            ) : undefined
           }
         />
       )}
