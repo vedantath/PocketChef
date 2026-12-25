@@ -1,142 +1,76 @@
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Link, router } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, Button, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Button, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+
+import { Screen } from '../components/Screen';
+import { errorMessage } from '../lib/errors';
 import { supabase } from '../lib/supabase';
-import type { AuthStackParamList } from '../navigation/AuthStack';
+import { useToast } from '../lib/toast';
 
-type Props = NativeStackScreenProps<AuthStackParamList, 'Signup'>;
-
-export const SignupScreen: React.FC<Props> = ({ navigation }) => {
+export default function SignupScreen() {
+  const { colors } = useTheme();
+  const toast = useToast();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleSignup = async () => {
-    if (!email || !password) {
-      Alert.alert('Error', 'Please fill in email and password.');
-      return;
-    }
-
-    try {
-      setLoading(true);
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-            data: {
-                display_name: displayName || null,
-            },
-        },
-      });
-
-      if (error) {
-        Alert.alert('Signup failed', error.message);
-        return;
-      }
-
-    //   const user = data.user;
-    //   if (user) {
-    //     // Insert into profiles table
-    //     const { error: profileError } = await supabase.from('profiles').insert({
-    //       id: user.id,
-    //       display_name: displayName || null,
-    //     });
-
-    //     if (profileError) {
-    //       console.error(profileError);
-    //     }
-    //   }
-
-      Alert.alert(
-        'Success',
-        'Account created! Check your email to confirm (if email confirmations are enabled).'
-      );
-      navigation.navigate('Login');
-    } catch (err: any) {
-      Alert.alert('Signup error', err.message || 'Unknown error');
-    } finally {
+  const signUp = async () => {
+    if (!email.trim() || !password) return setError('Please enter your email and password.');
+    setError('');
+    setLoading(true);
+    const result = await supabase.auth.signUp({
+      email: email.trim(),
+      password,
+      options: { data: { display_name: displayName.trim() || null } },
+    });
+    if (result.error) {
+      setError(errorMessage(result.error));
       setLoading(false);
+    } else if (!result.data.session) {
+      // Email confirmation is enabled on the project.
+      toast('Account created. Check your email to confirm it, then log in.');
+      router.replace('/login');
     }
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Smart Recipe - Sign Up</Text>
-
-  <Text style={[styles.label, styles.firstLabel]}>Display name</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Display name (optional)"
-        value={displayName}
-        onChangeText={setDisplayName}
-      />
-
-      <Text style={styles.label}>Email</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        autoCapitalize="none"
-        keyboardType="email-address"
-        value={email}
-        onChangeText={setEmail}
-      />
-
-      <Text style={styles.label}>Password</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-      />
-
-      <Button
-        title={loading ? 'Creating account...' : 'Sign Up'}
-        onPress={handleSignup}
-      />
-
-      <View style={{ marginTop: 16 }}>
-        <Text>
-          Already have an account?{' '}
-          <Text
-            style={{ color: 'blue' }}
-            onPress={() => navigation.navigate('Login')}
-          >
-            Log in
-          </Text>
+    <Screen>
+      <View style={styles.form}>
+        <Text variant="headlineMedium" accessibilityRole="header">Create your account</Text>
+        <TextInput mode="outlined" label="Display name (optional)" value={displayName} onChangeText={setDisplayName} />
+        <TextInput
+          mode="outlined"
+          label="Email"
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          value={email}
+          onChangeText={setEmail}
+        />
+        <TextInput
+          mode="outlined"
+          label="Password"
+          secureTextEntry
+          autoComplete="new-password"
+          value={password}
+          onChangeText={setPassword}
+          onSubmitEditing={signUp}
+        />
+        {!!error && <HelperText type="error" accessibilityRole="alert">{error}</HelperText>}
+        <Button mode="contained" onPress={signUp} loading={loading} disabled={loading}>
+          Sign up
+        </Button>
+        <Text variant="bodyMedium">
+          Already have an account? <Link href="/login" style={{ color: colors.primary }}>Log in</Link>
         </Text>
       </View>
-    </View>
+    </Screen>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 24,
-    justifyContent: 'center',
-  },
-  title: {
-    fontSize: 24,
-    marginBottom: 24,
-    fontWeight: 'bold',
-  },
-  label: {
-    fontSize: 14,
-    marginBottom: 4,
-    marginTop: 12,
-    fontWeight: '500',
-  },
-  firstLabel: {
-    marginTop: 0,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    padding: 12,
-    marginBottom: 12,
-    borderRadius: 8,
-  },
+  form: { flexGrow: 1, justifyContent: 'center', gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' },
 });

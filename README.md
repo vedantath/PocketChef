@@ -1,50 +1,62 @@
-# Welcome to your Expo app 👋
+# PocketChef
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Tell it what's in your kitchen and it writes a recipe. Save the ones you like, or share them on a public feed.
 
-## Get started
+Built with Expo (React Native, Expo Router) and Supabase (Auth, Postgres with row level security, and an Edge Function that calls OpenAI). Runs on web, Android and iOS.
 
-1. Install dependencies
+## Requirements
 
-   ```bash
-   npm install
-   ```
+Node 22.13 or later. For the backend: Docker and Supabase CLI 3.1 or later (older versions do not read `supabase/config.jsonc`).
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Run it
 
 ```bash
-npm run reset-project
+npm install
+cp .env.example .env   # fill in your Supabase URL and anon key
+npx expo start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Checks
 
-## Learn more
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run export          # web build into dist/
 
-To learn more about developing your project with Expo, look at the following resources:
+supabase db start       # needs Docker
+supabase test db        # access rules, with two users
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Backend
 
-## Join the community
+```bash
+supabase link --project-ref <ref>
+supabase db push
+supabase secrets set OPENAI_API_KEY=...
+supabase functions deploy generate-recipe
+```
 
-Join our community of developers creating universal apps.
+Generation is limited to 20 recipes per user and 200 overall per day (UTC). The limits live in `supabase/migrations`.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+In the Supabase dashboard, "Confirm email" is expected to be off until custom SMTP is set up, because the built-in email service only reaches your own team.
+
+## Deploy
+
+```bash
+# Create both EXPO_PUBLIC_ variables in the preview AND production environments (used by EAS builds)
+npx eas-cli env:create
+npm run export && npx eas-cli deploy --prod              # web: built from your local .env
+npx eas-cli build --platform android --profile preview   # installable APK
+```
+
+A free Supabase project pauses after about a week of low activity. Resume it from the dashboard.
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `app/` | Routes |
+| `src/screens/`, `src/components/` | UI |
+| `src/lib/` | Session, data access and error handling |
+| `supabase/` | Migrations, database tests and the Edge Function |

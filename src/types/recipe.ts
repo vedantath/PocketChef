@@ -18,4 +18,5 @@ export interface Recipe {
 
   is_public?: boolean | null;
   image_url?: string | null;
+  source_recipe_id?: string | null;
 }

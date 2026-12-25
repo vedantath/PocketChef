@@ -1,0 +1,89 @@
+import type { GenerateInput } from '../../supabase/functions/generate-recipe/recipe';
+import type { Recipe } from '../types/recipe';
+import { functionErrorMessage } from './errors';
+import { supabase } from './supabase';
+
+export async function generateRecipe(input: GenerateInput): Promise<Recipe> {
+  const { data, error } = await supabase.functions.invoke('generate-recipe', { body: input });
+  if (error) throw new Error(await functionErrorMessage(error));
+  return data as Recipe;
+}
+
+export async function listMyRecipes(userId: string): Promise<Recipe[]> {
+  const { data, error } = await supabase
+    .from('recipes')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return data as Recipe[];
+}
+
+export async function listPublicRecipes(search: string, from: number, to: number): Promise<Recipe[]> {
+  let query = supabase
+    .from('recipes')
+    .select('*')
+    .eq('is_public', true)
+    .order('created_at', { ascending: false })
+    .range(from, to);
+
+  const term = search.trim();
+  // Escape LIKE wildcards so they are searched for literally.
+  if (term) query = query.ilike('title', `%${term.replace(/[\\%_]/g, '\\$&')}%`);
+
+  const { data, error } = await query;
+  if (error) throw error;
+  return data as Recipe[];
+}
+
+export async function getRecipe(id: string): Promise<Recipe | null> {
+  const { data, error } = await supabase.from('recipes').select('*').eq('id', id).maybeSingle();
+  // 22P02: the id in the URL is not a UUID, so there is no such recipe.
+  if (error?.code === '22P02') return null;
+  if (error) throw error;
+  return data as Recipe | null;
+}
+
+/** The columns a client is allowed to choose when saving. */
+const content = (recipe: Recipe) => ({
+  title: recipe.title,
+  ingredients: recipe.ingredients,
+  instructions: recipe.instructions,
+  meal_type: recipe.meal_type ?? null,
+  complexity: recipe.complexity ?? null,
+  servings: recipe.servings ?? null,
+  est_time_minutes: recipe.est_time_minutes ?? null,
+  calories: recipe.calories ?? null,
+  macros: recipe.macros ?? null,
+});
+
+export async function saveRecipe(userId: string, recipe: Recipe): Promise<void> {
+  const { error } = await supabase.from('recipes').insert({ user_id: userId, ...content(recipe) });
+  if (error) throw error;
+}
+
+/** Saves a private copy of someone else's public recipe. */
+export async function saveCopy(userId: string, source: Recipe): Promise<'saved' | 'already-saved'> {
+  const { error } = await supabase
+    .from('recipes')
+    .insert({ user_id: userId, source_recipe_id: source.id, ...content(source) });
+  if (error?.code === '23505') return 'already-saved';
+  if (error) throw error;
+  return 'saved';
+}
+
+export async function setRecipePublic(id: string, isPublic: boolean): Promise<void> {
+  // select() + single() turns "no row was changed" into an error.
+  const { error } = await supabase
+    .from('recipes')
+    .update({ is_public: isPublic })
+    .eq('id', id)
+    .select('id')
+    .single();
+  if (error) throw error;
+}
+
+export async function deleteRecipe(id: string): Promise<void> {
+  const { error } = await supabase.from('recipes').delete().eq('id', id).select('id').single();
+  if (error) throw error;
+}

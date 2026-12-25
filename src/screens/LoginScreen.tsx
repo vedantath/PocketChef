@@ -1,104 +1,66 @@
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { Link } from 'expo-router';
 import React, { useState } from 'react';
-import { Alert, Button, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Button, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
+
+import { Screen } from '../components/Screen';
+import { errorMessage } from '../lib/errors';
 import { supabase } from '../lib/supabase';
-import type { AuthStackParamList } from '../navigation/AuthStack';
 
-type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
-
-export const LoginScreen: React.FC<Props> = ({ navigation }) => {
+export default function LoginScreen() {
+  const { colors } = useTheme();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-
+  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleLogin = async () => {
-    if (!email || !password) {
-      Alert.alert('Error', 'Please fill in email and password.');
-      return;
-    }
-    try {
-      setLoading(true);
-      const { error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
-      if (error) {
-        Alert.alert('Login failed', error.message);
-      }
-      // If successful, RootNavigator will switch to AppStack automatically
-    } catch (err: any) {
-      Alert.alert('Login error', err.message || 'Unknown error');
-    } finally {
+  const logIn = async () => {
+    if (!email.trim() || !password) return setError('Please enter your email and password.');
+    setError('');
+    setLoading(true);
+    const result = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    // On success the auth guard switches to the app.
+    if (result.error) {
+      setError(errorMessage(result.error));
       setLoading(false);
     }
   };
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Smart Recipe - Login</Text>
-
-      <Text style={[styles.label, styles.firstLabel]}>Email</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        autoCapitalize="none"
-        keyboardType="email-address"
-        value={email}
-        onChangeText={setEmail}
-      />
-
-      <Text style={styles.label}>Password</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-      />
-
-      <Button title={loading ? 'Logging in...' : 'Login'} onPress={handleLogin} />
-
-      <View style={{ marginTop: 16 }}>
-        <Text>
-          Don&apos;t have an account?{' '}
-          <Text
-            style={{ color: 'blue' }}
-            onPress={() => navigation.navigate('Signup')}
-          >
-            Sign up
-          </Text>
+    <Screen>
+      <View style={styles.form}>
+        <Text variant="headlineMedium" accessibilityRole="header">PocketChef</Text>
+        <Text variant="bodyLarge">Log in to turn your ingredients into recipes.</Text>
+        <TextInput
+          mode="outlined"
+          label="Email"
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          value={email}
+          onChangeText={setEmail}
+        />
+        <TextInput
+          mode="outlined"
+          label="Password"
+          secureTextEntry
+          autoComplete="current-password"
+          value={password}
+          onChangeText={setPassword}
+          onSubmitEditing={logIn}
+        />
+        {!!error && <HelperText type="error" accessibilityRole="alert">{error}</HelperText>}
+        <Button mode="contained" onPress={logIn} loading={loading} disabled={loading}>
+          Log in
+        </Button>
+        <Text variant="bodyMedium">
+          New here? <Link href="/signup" style={{ color: colors.primary }}>Create an account</Link>
         </Text>
       </View>
-    </View>
+    </Screen>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 24,
-    justifyContent: 'center',
-  },
-  title: {
-    fontSize: 24,
-    marginBottom: 24,
-    fontWeight: 'bold',
-  },
-  label: {
-    fontSize: 14,
-    marginBottom: 4,
-    marginTop: 12,
-    fontWeight: '500',
-  },
-  firstLabel: {
-    marginTop: 0,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    padding: 12,
-    marginBottom: 12,
-    borderRadius: 8,
-  },
+  form: { flexGrow: 1, justifyContent: 'center', gap: 12, width: '100%', maxWidth: 420, alignSelf: 'center' },
 });
