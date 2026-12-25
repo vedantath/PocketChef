@@ -4,6 +4,7 @@ import { Button, Chip, Text, TextInput } from 'react-native-paper';
 
 import {
   COMPLEXITIES,
+  DIETARY_TAGS,
   MAX_INGREDIENTS_LENGTH,
   MEAL_TYPES,
   parseInput,
@@ -25,13 +26,14 @@ export default function GeneratorScreen() {
   const [mealType, setMealType] = useState<string>('dinner');
   const [complexity, setComplexity] = useState<string>('easy');
   const [servings, setServings] = useState('2');
+  const [dietaryTags, setDietaryTags] = useState<string[]>([]);
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
   const generate = async () => {
-    const input = parseInput({ ingredients, mealType, complexity, servings: Number(servings) });
+    const input = parseInput({ ingredients, mealType, complexity, servings: Number(servings), dietaryTags });
     if (!input.ok) return toast(input.error);
 
     setGenerating(true);
@@ -69,6 +71,9 @@ export default function GeneratorScreen() {
     </View>
   );
 
+  const toggleTag = (tag: string) =>
+    setDietaryTags((current) => (current.includes(tag) ? current.filter((t) => t !== tag) : [...current, tag]));
+
   return (
     <Screen>
       <View style={styles.form}>
@@ -85,6 +90,19 @@ export default function GeneratorScreen() {
         {chips(MEAL_TYPES, mealType, setMealType)}
         <Text variant="titleSmall">Complexity</Text>
         {chips(COMPLEXITIES, complexity, setComplexity)}
+        <Text variant="titleSmall">Dietary needs</Text>
+        <View style={styles.chips}>
+          {DIETARY_TAGS.map((tag) => (
+            <Chip
+              key={tag}
+              mode="outlined"
+              selected={dietaryTags.includes(tag)}
+              showSelectedCheck
+              onPress={() => toggleTag(tag)}>
+              {capitalize(tag)}
+            </Chip>
+          ))}
+        </View>
         <TextInput
           mode="outlined"
           label="Servings (1–12)"

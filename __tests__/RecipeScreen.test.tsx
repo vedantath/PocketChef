@@ -61,6 +61,13 @@ it('lets other users save a copy, but not share or delete', async () => {
   expect(screen.queryByText('Delete')).not.toBeOnTheScreen();
 });
 
+it('shows the dietary tags with a warning', async () => {
+  jest.mocked(getRecipe).mockResolvedValue({ ...recipe('me'), dietary_tags: ['nut-free'] });
+  await open();
+
+  expect(await screen.findByText(/nut-free.*Not an allergy-safe guarantee/)).toBeOnTheScreen();
+});
+
 it('survives a public recipe with malformed lists', async () => {
   jest.mocked(getRecipe).mockResolvedValue({
     ...recipe('someone-else'),

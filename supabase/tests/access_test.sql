@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(57);
+select plan(60);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'a@test.local', '{"display_name":"A"}'),
@@ -233,6 +233,18 @@ insert into public.recipes (user_id, title, ingredients, instructions)
   values ('22222222-2222-2222-2222-222222222222', 'unrelated', '[]', '[]');
 select is((select hidden_at from public.recipes where title = 'unrelated'), null,
           'other recipes are not affected');
+
+-- Dietary tags come from a fixed list.
+set local role authenticated;
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+select lives_ok($$insert into public.recipes (user_id, title, ingredients, instructions, dietary_tags)
+  values ('22222222-2222-2222-2222-222222222222', 'tagged', '[]', '[]', '{vegan,nut-free}')$$,
+  'can save dietary tags');
+select throws_ok($$insert into public.recipes (user_id, title, ingredients, instructions, dietary_tags)
+  values ('22222222-2222-2222-2222-222222222222', 'bad', '[]', '[]', '{keto}')$$,
+  '23514', null, 'unknown tags are rejected');
+select throws_ok($$update public.recipes set dietary_tags = '{}' where title = 'tagged'$$,
+  '42501', null, 'tags cannot change after saving');
 
 select * from finish();
 rollback;

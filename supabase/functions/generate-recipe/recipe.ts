@@ -3,6 +3,20 @@
 
 export const MEAL_TYPES = ["breakfast", "lunch", "dinner", "snack"] as const;
 export const COMPLEXITIES = ["easy", "medium", "hard"] as const;
+export const DIETARY_TAGS = [
+  "vegetarian",
+  "vegan",
+  "gluten-free",
+  "dairy-free",
+  "egg-free",
+  "nut-free",
+  "peanut-free",
+  "soy-free",
+  "fish-free",
+  "shellfish-free",
+  "sesame-free",
+] as const;
+export type DietaryTag = (typeof DIETARY_TAGS)[number];
 export const MAX_INGREDIENTS_LENGTH = 1000;
 export const MIN_SERVINGS = 1;
 export const MAX_SERVINGS = 12;
@@ -12,6 +26,7 @@ export type GenerateInput = {
   mealType: (typeof MEAL_TYPES)[number];
   complexity: (typeof COMPLEXITIES)[number];
   servings: number;
+  dietaryTags: DietaryTag[];
 };
 
 export type GeneratedRecipe = {
@@ -24,6 +39,7 @@ export type GeneratedRecipe = {
   instructions: string[];
   meal_type: string;
   complexity: string;
+  dietary_tags: DietaryTag[];
 };
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -64,7 +80,14 @@ export function parseInput(body: unknown): Parsed<GenerateInput> {
     };
   }
 
-  return { ok: true, value: { ingredients, mealType, complexity, servings } };
+  // Older versions of the app do not send tags.
+  const tags = body.dietaryTags ?? [];
+  if (!Array.isArray(tags) || !tags.every((t) => DIETARY_TAGS.includes(t))) {
+    return { ok: false, error: "Unknown dietary requirement." };
+  }
+  const dietaryTags = [...new Set<DietaryTag>(tags)];
+
+  return { ok: true, value: { ingredients, mealType, complexity, servings, dietaryTags } };
 }
 
 // The same limits as the recipes table constraints, so a generated recipe can be saved.
@@ -126,5 +149,6 @@ export function parseRecipe(content: string, input: GenerateInput): GeneratedRec
     servings: input.servings,
     meal_type: input.mealType,
     complexity: input.complexity,
+    dietary_tags: input.dietaryTags,
   };
 }

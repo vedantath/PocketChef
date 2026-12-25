@@ -35,6 +35,8 @@ TypeScript codebase for web, Android and iOS, built with Expo and Supabase.
 ## Features
 
 - Generate a recipe from your ingredients, choosing meal type, complexity and servings, with estimated nutrition per serving
+- Set dietary needs such as vegan, gluten-free or nut-free. Keyword checks catch ingredients that go against them, but cannot guarantee a recipe is safe for an allergy
+- Report recipes and block authors on the public feed
 - Save recipes to a private collection
 - Share a recipe on a public, searchable feed, or save a copy of someone else's
 - Email and password accounts, with sessions that persist across restarts
