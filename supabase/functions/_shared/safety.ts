@@ -61,11 +61,21 @@ const TEMPERATURE = /(\d{2,3}(?:\.\d+)?)\s*(?:°|º|degrees?\s*)?\s*(fahrenheit|
 
 // Dishes that are served uncooked.
 const RAW_DISH = /\b(?:sashimi|tartare?|carpaccio|ceviche|crudo)\b/;
+const RAW_SERVING =
+  /\braw\b.{0,40}\b(?:serve|eat|plate|enjoy)\b|\b(?:serve|eat|plate|enjoy)\b.{0,40}\braw\b/;
 // Poultry bought ready to eat.
 const READY_TO_EAT =
   /\b(?:cooked|rotisserie|canned|tinned|deli|leftover|jerky|pepperoni|slices|(?:smoked|roast(?:ed)?) (?:chicken|turkey|duck))\b/;
 const HEAT =
   /\b(?:(?:pan|stir|deep|air)[- ]?fr(?:y|ies|ied|ying)|cook(?:s|ed|ing)?|bak(?:e|es|ed|ing)|roast(?:s|ed|ing)?|fr(?:y|ies|ied|ying)|grill(?:s|ed|ing)?|boil(?:s|ed|ing)?|simmer(?:s|ed|ing)?|saut[e]+(?:s|d|ing)?|sear(?:s|ed|ing)?|brown(?:s|ed|ing)?|broil(?:s|ed|ing)?|poach(?:es|ed|ing)?|steam(?:s|ed|ing)?|brais(?:e|es|ed|ing)|stew(?:s|ed|ing)?|barbecu(?:e|es|ed|ing)|microwav(?:e|es|ed|ing)|heat(?:s|ed|ing)?)\b/;
+
+function heatsPoultry(text: string): boolean {
+  const words = normalize(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+  return words.some((word, index) =>
+    POULTRY.test(word) &&
+    words.slice(Math.max(0, index - 4), index + 5).some((nearby) => HEAT.test(nearby))
+  );
+}
 
 /** True if the recipe serves poultry raw: a raw dish, or raw poultry with no cooking step. */
 export function findRawPoultry(title: string, ingredients: string[], instructions: string[]): boolean {
@@ -76,14 +86,17 @@ export function findRawPoultry(title: string, ingredients: string[], instruction
   if (!poultry.length && !POULTRY.test(name)) return false;
 
   const steps = normalize(instructions.join("\n"));
-  if (RAW_DISH.test(name) || RAW_DISH.test(steps) || /\braw\b/.test(name)) return true;
-  return poultry.some((item) => !READY_TO_EAT.test(item)) && !HEAT.test(steps);
+  if (RAW_DISH.test(name) || RAW_DISH.test(steps) || /\braw\b/.test(name) || RAW_SERVING.test(steps)) {
+    return true;
+  }
+  return poultry.some((item) => !READY_TO_EAT.test(item)) && !heatsPoultry(name) &&
+    !instructions.some(heatsPoultry);
 }
 
 /** True if a poultry recipe states an internal temperature below 165°F / 74°C. */
 export function findUndercookedPoultry(ingredients: string[], instructions: string[]): boolean {
   const list = normalize(ingredients.join("\n")).replace(POULTRY_FLAVOURING, "");
-  if (!POULTRY.test(list) || OTHER_PROTEIN.test(list)) return false;
+  if (!POULTRY.test(list)) return false;
 
   return instructions.some((step) =>
     // Split on sentence ends, but not on the point in 73.9.
@@ -91,6 +104,7 @@ export function findUndercookedPoultry(ingredients: string[], instructions: stri
       // Oven, oil and water temperatures are not internal temperatures.
       const internal = /\binternal|\bthermometer\b/.test(sentence) ||
         (POULTRY.test(sentence) && /\b(?:reach(?:es)?|registers?|reads?)\b/.test(sentence));
+      if (OTHER_PROTEIN.test(sentence) && !POULTRY.test(sentence)) return false;
       if (!internal) return false;
       return [...sentence.matchAll(TEMPERATURE)].some(([, value, unit]) =>
         Number(value) < (unit.startsWith("c") ? 73.5 : 165)

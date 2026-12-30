@@ -40,6 +40,13 @@ describe('findUndercookedPoultry', () => {
     expect(findUndercookedPoultry(chicken, [step])).toBe(true);
   });
 
+  it('checks poultry temperatures in mixed-protein recipes', () => {
+    expect(findUndercookedPoultry(['chicken', 'salmon'], ['Cook chicken to an internal temperature of 145°F.']))
+      .toBe(true);
+    expect(findUndercookedPoultry(['chicken', 'salmon'], ['Cook salmon to an internal temperature of 125°F.']))
+      .toBe(false);
+  });
+
   it.each([
     'Cook until the internal temperature is 165°F (74°C).',
     'Cook until a thermometer reads 73.9 C.',
@@ -63,6 +70,9 @@ describe('findRawPoultry', () => {
     ['Chicken Tartare', ['chicken'], ['Chop finely.', 'Heat the plates.']],
     ['Chicken Salad', ['chicken breast'], ['Slice and toss with lettuce.']],
     ['Lime Chicken', ['chicken'], ['Marinate as for ceviche.']],
+    ['Chicken Salad', ['chicken breast'], ['Heat oil for the dressing, then slice the chicken and serve.']],
+    ['Chicken Salad', ['chicken breast'], ['Heat oil, then slice the chicken and serve.']],
+    ['Chicken Salad', ['chicken breast'], ['Heat the chicken, then serve it raw.']],
   ])('rejects %s', (title, ingredients, instructions) => {
     expect(findRawPoultry(title, ingredients, instructions)).toBe(true);
   });
