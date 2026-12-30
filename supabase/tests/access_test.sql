@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(68);
+select plan(73);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'a@test.local', '{"display_name":"A"}'),
@@ -248,7 +248,7 @@ select throws_ok($$update public.recipes set dietary_tags = '{}' where title = '
 
 -- Author names: the view shows the name of anyone with a recipe in the feed, and nothing else.
 reset role;
-update public.profiles set display_name = 'B' where id = '22222222-2222-2222-2222-222222222222';
+update public.profiles set public_name = 'B' where id = '22222222-2222-2222-2222-222222222222';
 set local role authenticated;
 select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
 select is((select count(*) from public.recipe_authors)::int, 0,
@@ -257,6 +257,17 @@ reset role;
 insert into public.recipes (id, user_id, title, ingredients, instructions, is_public) values
   ('aaaaaaaa-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', 'A shared', '[]', '[]', true);
 set local role authenticated;
+select is((select count(*) from public.recipe_authors)::int, 0,
+          'a signup name is not shown until it is checked');
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+select throws_ok($$update public.profiles set public_name = 'x' where id = '11111111-1111-1111-1111-111111111111'$$,
+  '42501', null, 'owners cannot set an unchecked name');
+reset role;
+update public.profiles set public_name = 'A' where id = '11111111-1111-1111-1111-111111111111';
+set local role authenticated;
+select lives_ok($$update public.profiles set display_name = 'unchecked' where id = '11111111-1111-1111-1111-111111111111'$$,
+  'owners can still edit their private profile');
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
 select results_eq('select display_name from public.recipe_authors', array['A'],
                   'another user sees the name of an author in the feed');
 select columns_are('public', 'recipe_authors', array['id', 'display_name'],
@@ -275,6 +286,11 @@ update public.recipes set hidden_at = now() where id = 'aaaaaaaa-0000-0000-0000-
 set local role authenticated;
 select is((select count(*) from public.recipe_authors)::int, 0,
           'a hidden recipe does not expose its author');
+select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
+select lives_ok($$update public.profiles set public_name = null where id = '11111111-1111-1111-1111-111111111111'$$,
+  'owners can remove their name');
+select throws_ok($$insert into public.profiles (id, public_name) values ('11111111-1111-1111-1111-111111111111', 'x')$$,
+  '42501', null, 'a name cannot be slipped in with a new profile');
 
 select * from finish();
 rollback;

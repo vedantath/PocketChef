@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
+import { router, Tabs } from 'expo-router';
 import React, { type ComponentProps } from 'react';
+import { View } from 'react-native';
 import { IconButton } from 'react-native-paper';
 
 import { errorMessage } from '@/src/lib/errors';
@@ -23,7 +24,12 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        headerRight: () => <IconButton icon="logout" accessibilityLabel="Log out" onPress={logOut} />,
+        headerRight: () => (
+          <View style={{ flexDirection: 'row' }}>
+            <IconButton icon="account-edit-outline" accessibilityLabel="Your name" onPress={() => router.push('/name')} />
+            <IconButton icon="logout" accessibilityLabel="Log out" onPress={logOut} />
+          </View>
+        ),
       }}>
       <Tabs.Screen name="index" options={{ title: 'Cook', headerTitle: 'PocketChef', tabBarIcon: icon('restaurant') }} />
       <Tabs.Screen name="saved" options={{ title: 'Saved', headerTitle: 'Saved recipes', tabBarIcon: icon('bookmarks') }} />

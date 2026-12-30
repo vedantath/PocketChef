@@ -5,6 +5,7 @@ import { Button, HelperText, Text, TextInput, useTheme } from 'react-native-pape
 
 import { Screen } from '../components/Screen';
 import { errorMessage } from '../lib/errors';
+import { saveName } from '../lib/profile';
 import { supabase } from '../lib/supabase';
 import { useToast } from '../lib/toast';
 
@@ -33,6 +34,9 @@ export default function SignupScreen() {
       // Email confirmation is enabled on the project.
       toast('Account created. Check your email to confirm it, then log in.');
       router.replace('/login');
+    } else if (displayName.trim()) {
+      // Entered under the notice below, so publish it now. It is checked first.
+      saveName(displayName).catch((e) => toast(errorMessage(e)));
     }
   };
 
