@@ -35,7 +35,7 @@ let checked = 0;
 let failed = 0;
 for (let offset = 0; ; offset += PAGE) {
   const rows = await request(
-    `${SUPABASE_URL}/rest/v1/recipes?select=id,title,ingredients,instructions` +
+    `${SUPABASE_URL}/rest/v1/recipes?select=id,title,ingredients,instructions,dietary_tags` +
       `&is_public=eq.true&hidden_at=is.null&order=id&limit=${PAGE}&offset=${offset}`,
     // New secret keys go in apikey alone; only legacy service role JWTs are also bearer tokens.
     {

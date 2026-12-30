@@ -53,6 +53,7 @@ const content = (recipe: Recipe) => ({
   instructions: recipe.instructions,
   meal_type: recipe.meal_type ?? null,
   complexity: recipe.complexity ?? null,
+  dietary_tags: recipe.dietary_tags ?? [],
   servings: recipe.servings ?? null,
   est_time_minutes: recipe.est_time_minutes ?? null,
   calories: recipe.calories ?? null,

@@ -6,6 +6,7 @@ export interface Recipe {
   instructions: string[];
   meal_type?: string | null;
   complexity?: string | null;
+  dietary_tags?: string[] | null;
   servings?: number | null;
   est_time_minutes?: number | null;
   calories?: number | null;
