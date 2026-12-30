@@ -47,11 +47,11 @@ jobs:
       - name: Apply migrations
         run: supabase db push --remote --yes
       - name: Deploy Edge Functions
-        run: supabase functions deploy generate-recipe publish-recipe edit-recipe --use-api --yes
+        run: supabase functions deploy generate-recipe publish-recipe edit-recipe set-display-name --use-api --yes
       # A preflight request is answered by the function itself, so this fails if it cannot boot.
       - name: Smoke test Edge Functions
         run: |
-          for name in generate-recipe publish-recipe edit-recipe; do
+          for name in generate-recipe publish-recipe edit-recipe set-display-name; do
             curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 30 \
               -X OPTIONS "https://$PROJECT_REF.supabase.co/functions/v1/$name"
           done

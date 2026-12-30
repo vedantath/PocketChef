@@ -54,3 +54,17 @@ it('offers to unblock only when someone is blocked', async () => {
   expect(unblockAll).toHaveBeenCalledWith('me');
   expect(screen.queryByText('Unblock all authors')).not.toBeOnTheScreen();
 });
+
+it('shows who shared a recipe, when the author has a name', async () => {
+  jest.mocked(listPublicRecipes).mockResolvedValue([
+    { ...rows[0], author: { display_name: 'Sam' } },
+    { ...rows[0], id: '2', title: 'Soup', author: null },
+  ]);
+  await render(
+    <PaperProvider>
+      <FeedScreen />
+    </PaperProvider>
+  );
+  expect(await screen.findByText('Shared by Sam')).toBeOnTheScreen();
+  expect(screen.getAllByText(/Shared by/)).toHaveLength(1);
+});
