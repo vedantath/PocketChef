@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(73);
+select plan(84);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'a@test.local', '{"display_name":"A"}'),
@@ -291,6 +291,46 @@ select lives_ok($$update public.profiles set public_name = null where id = '1111
   'owners can remove their name');
 select throws_ok($$insert into public.profiles (id, public_name) values ('11111111-1111-1111-1111-111111111111', 'x')$$,
   '42501', null, 'a name cannot be slipped in with a new profile');
+
+-- Edits and photos go through the edit-recipe function.
+select throws_ok($$update public.recipes set title = 'x' where title = 'tagged'$$,
+  '42501', null, 'text cannot change after saving');
+select throws_ok($$update public.recipes set image_url = 'x' where title = 'tagged'$$,
+  '42501', null, 'clients cannot set a photo');
+select throws_ok($$update public.recipes set revision = 0 where title = 'tagged'$$,
+  '42501', null, 'clients cannot reset the revision');
+
+reset role;
+update public.recipes set is_public = true where title = 'tagged';
+select is((select revision from public.recipes where title = 'tagged'), 0, 'sharing keeps the revision');
+update public.recipes set ingredients = '["rice"]' where title = 'tagged';
+update public.recipes set image_url = 'x' where title = 'tagged';
+select is((select revision from public.recipes where title = 'tagged'), 2, 'edits and photos bump the revision');
+
+-- Photos: users can see and remove their own folder, and cannot write any file.
+select results_eq(
+  $$select public, file_size_limit::int, allowed_mime_types from storage.buckets where id = 'recipe-images'$$,
+  $$values (true, 512000, array['image/jpeg'])$$, 'the photo bucket takes small JPEGs only');
+select results_eq(
+  $$select cmd::text from pg_policies where schemaname = 'storage' and tablename = 'objects' order by cmd$$,
+  array['DELETE', 'SELECT'], 'no policy lets clients upload or replace files');
+insert into storage.objects (bucket_id, name) values
+  ('recipe-images', '11111111-1111-1111-1111-111111111111/a.jpg'),
+  ('recipe-images', '22222222-2222-2222-2222-222222222222/b.jpg');
+set local role authenticated;
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+select results_eq($$select name from storage.objects where bucket_id = 'recipe-images'$$,
+  array['22222222-2222-2222-2222-222222222222/b.jpg'], 'users see only their own photos');
+select throws_ok($$insert into storage.objects (bucket_id, name)
+  values ('recipe-images', '22222222-2222-2222-2222-222222222222/c.jpg')$$,
+  '42501', null, 'users cannot upload');
+select is(
+  (select qual from pg_policies where schemaname = 'storage' and tablename = 'objects' and cmd = 'DELETE'),
+  (select qual from pg_policies where schemaname = 'storage' and tablename = 'objects' and cmd = 'SELECT'),
+  'deleting is limited the same way as reading');
+reset role;
+select is((select count(*) from storage.objects where bucket_id = 'recipe-images')::int, 2,
+          'both photos are still there');
 
 select * from finish();
 rollback;

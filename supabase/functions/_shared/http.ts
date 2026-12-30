@@ -25,3 +25,16 @@ export async function userId(req: Request, client: Auth): Promise<string | null>
   const { data, error } = await client.auth.getUser(token);
   return error ? null : data.user?.id ?? null;
 }
+
+/** What to tell the user when consume_generation_credit does not answer "ok". */
+export function limitMessage(credit: unknown) {
+  if (credit === "user_limit") return "You've reached today's recipe limit. Try again tomorrow.";
+  if (credit === "ip_limit") return "Your network has reached today's recipe limit. Try again tomorrow.";
+  return "PocketChef is very busy today. Try again tomorrow.";
+}
+
+/** cf-connecting-ip is set by the platform's proxy; x-forwarded-for covers local runs. */
+export function clientIp(req: Request) {
+  return req.headers.get("cf-connecting-ip") ??
+    req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? null;
+}

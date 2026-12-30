@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import React, { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button, Dialog, Portal, Switch, Text, useTheme } from 'react-native-paper';
 
@@ -36,9 +36,12 @@ export default function RecipeScreen() {
     [id]
   );
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  // Reload on return, so an edit shows.
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
 
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/saved'));
 
@@ -53,7 +56,8 @@ export default function RecipeScreen() {
     }
   };
 
-  if (error) return <StateView message={error} actionLabel="Try again" onAction={load} />;
+  // A failed reload keeps what is already on screen.
+  if (error && !recipe) return <StateView message={error} actionLabel="Try again" onAction={load} />;
   if (recipe === undefined) return <StateView loading />;
   if (recipe === null) {
     return <StateView message="This recipe isn't available." actionLabel="Go back" onAction={leave} />;
@@ -71,7 +75,7 @@ export default function RecipeScreen() {
   const remove = () => {
     setConfirming(false);
     run(async () => {
-      await deleteRecipe(recipe.id!);
+      await deleteRecipe(recipe);
       toast('Recipe deleted');
       leave();
     });
@@ -92,18 +96,26 @@ export default function RecipeScreen() {
         </Text>
       ) : null}
       <View style={styles.ownerRow}>
-      <View style={styles.share}>
-        <Switch
-          accessibilityLabel="Public"
-          value={!!recipe.is_public}
-          onValueChange={togglePublic}
-          disabled={busy}
-        />
-        <Text variant="bodyLarge">Public</Text>
-      </View>
-        <Button icon="delete-outline" textColor={colors.error} onPress={() => setConfirming(true)} disabled={busy}>
-          Delete
-        </Button>
+        <View style={styles.share}>
+          <Switch
+            accessibilityLabel="Public"
+            value={!!recipe.is_public}
+            onValueChange={togglePublic}
+            disabled={busy}
+          />
+          <Text variant="bodyLarge">Public</Text>
+        </View>
+        <View style={styles.share}>
+          <Button
+            icon="pencil-outline"
+            onPress={() => router.push({ pathname: '/recipe/edit/[id]', params: { id: recipe.id! } })}
+            disabled={busy}>
+            Edit
+          </Button>
+          <Button icon="delete-outline" textColor={colors.error} onPress={() => setConfirming(true)} disabled={busy}>
+            Delete
+          </Button>
+        </View>
       </View>
     </View>
   ) : (

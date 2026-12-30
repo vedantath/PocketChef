@@ -1,3 +1,5 @@
+import { isOwnPhoto, isPhotoPath, PHOTO_BUCKET } from '../../supabase/functions/_shared/photo';
+import type { Nutrition, RecipeEdit } from '../../supabase/functions/edit-recipe/input';
 import type { GenerateInput } from '../../supabase/functions/generate-recipe/recipe';
 import type { Recipe } from '../types/recipe';
 import { functionErrorMessage } from './errors';
@@ -93,10 +95,37 @@ export async function setRecipePublic(id: string, isPublic: boolean): Promise<vo
   if (error) throw error;
 }
 
-export async function deleteRecipe(id: string): Promise<void> {
-  const { error } = await supabase.from('recipes').delete().eq('id', id).select('id').single();
+export async function deleteRecipe(recipe: Recipe): Promise<void> {
+  const { error } = await supabase.from('recipes').delete().eq('id', recipe.id!).select('id').single();
   if (error) throw error;
+  // Best effort: the recipe is gone either way.
+  if (isOwnPhoto(recipe.image_url, recipe.user_id!)) {
+    await supabase.storage.from(PHOTO_BUCKET).remove([recipe.image_url]).catch(() => {});
+  }
 }
+
+/** Edits and photos go through a function, which checks what is shared. */
+async function editRecipe<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('edit-recipe', { body });
+  if (error) throw new Error(await functionErrorMessage(error));
+  return data as T;
+}
+
+export const estimateNutrition = (id: string, ingredients: string[]) =>
+  editRecipe<Nutrition>({ action: 'estimate', id, ingredients });
+
+export const updateRecipe = (id: string, edit: RecipeEdit) =>
+  editRecipe<{ revision: number }>({ action: 'save', id, ...edit });
+
+/** Uploads a base64 JPEG, or removes the photo when `image` is null. */
+export const setRecipePhoto = (id: string, image: string | null) =>
+  editRecipe<{ image_url: string | null; revision: number }>({ action: 'photo', id, image });
+
+/** Where to load a recipe's photo from, or null if it has none. */
+export const photoUrl = (recipe: Recipe) =>
+  isPhotoPath(recipe.image_url)
+    ? supabase.storage.from(PHOTO_BUCKET).getPublicUrl(recipe.image_url).data.publicUrl
+    : null;
 
 export type ReportReason = 'unsafe' | 'offensive' | 'spam' | 'other';
 

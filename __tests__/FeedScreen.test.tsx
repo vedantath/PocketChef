@@ -17,6 +17,7 @@ jest.mock('expo-router', () => {
 jest.mock('../src/lib/auth', () => ({ useUserId: () => 'me' }));
 jest.mock('../src/lib/recipes', () => ({
   listPublicRecipes: jest.fn(),
+  photoUrl: () => null,
   hasBlocks: jest.fn(async () => false),
   unblockAll: jest.fn(async () => {}),
 }));

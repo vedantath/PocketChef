@@ -53,11 +53,11 @@ export default function SavedScreen() {
     setRefreshing(false);
   };
 
-  const remove = async (id: string) => {
+  const remove = async (recipe: Recipe) => {
     try {
-      await deleteRecipe(id);
+      await deleteRecipe(recipe);
       latest.current++;
-      setRecipes((current) => current?.filter((r) => r.id !== id) ?? null);
+      setRecipes((current) => current?.filter((r) => r.id !== recipe.id) ?? null);
       toast('Recipe deleted');
     } catch (e) {
       toast(errorMessage(e));
@@ -105,7 +105,7 @@ export default function SavedScreen() {
               renderRightActions={() => (
                 <Pressable
                   accessibilityRole="button"
-                  onPress={() => remove(item.id!)}
+                  onPress={() => remove(item)}
                   style={[styles.delete, { backgroundColor: colors.error }]}>
                   <Text variant="labelLarge" style={{ color: colors.onError }}>Delete</Text>
                 </Pressable>

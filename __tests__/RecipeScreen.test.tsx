@@ -8,6 +8,7 @@ import RecipeScreen from '../src/screens/RecipeScreen';
 jest.mock('expo-router', () => ({
   router: { back: jest.fn(), replace: jest.fn(), canGoBack: () => true },
   useLocalSearchParams: () => ({ id: 'r1' }),
+  useFocusEffect: (effect: () => void) => jest.requireActual('react').useEffect(effect, [effect]),
   DarkTheme: {},
   DefaultTheme: {},
 }));
@@ -18,6 +19,7 @@ jest.mock('../src/lib/recipes', () => ({
   setRecipePublic: jest.fn(),
   deleteRecipe: jest.fn(),
   reportRecipe: jest.fn(),
+  photoUrl: () => null,
   blockAuthor: jest.fn(),
 }));
 
@@ -45,6 +47,7 @@ it('lets the owner share and delete, but not copy', async () => {
   expect(screen.getByLabelText('Public')).toBeOnTheScreen();
   expect(screen.getByText(/AI-generated/)).toBeOnTheScreen();
   expect(screen.getByText('Delete')).toBeOnTheScreen();
+  expect(screen.getByText('Edit')).toBeOnTheScreen();
   expect(screen.queryByText('Save to my recipes')).not.toBeOnTheScreen();
   expect(screen.queryByText('Report')).not.toBeOnTheScreen();
 });
@@ -59,6 +62,7 @@ it('lets other users save a copy, but not share or delete', async () => {
   expect(screen.getByText('Saved')).toBeOnTheScreen();
   expect(screen.queryByLabelText('Public')).not.toBeOnTheScreen();
   expect(screen.queryByText('Delete')).not.toBeOnTheScreen();
+  expect(screen.queryByText('Edit')).not.toBeOnTheScreen();
 });
 
 it('shows the dietary tags with a warning', async () => {

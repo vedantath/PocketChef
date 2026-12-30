@@ -38,6 +38,7 @@ TypeScript codebase for web, Android and iOS, built with Expo and Supabase.
 - Set dietary needs such as vegan, gluten-free or nut-free. Keyword checks catch ingredients that go against them, but cannot guarantee a recipe is safe for an allergy
 - Report recipes and block authors on the public feed
 - Save recipes to a private collection
+- Edit saved recipes and add a photo. Changing the ingredients gives a new nutrition estimate to check, flags allergens and asks you to confirm the dietary tags
 - Share a recipe on a public, searchable feed, under a display name if you choose one, or save a copy of someone else's
 - Email and password accounts, with sessions that persist across restarts
 - Light and dark themes
@@ -128,6 +129,8 @@ sequenceDiagram
 
 **Sharing is checked.** A recipe reaches the public feed only through the `publish-recipe` function, which runs the same safety rules and moderation on it. The database refuses to let a client share one directly. A display name reaches other users only through `set-display-name`, which checks it the same way.
 
+**Edits and photos are checked too.** Clients cannot write recipe text or upload files themselves; both go through the `edit-recipe` function. A change to a shared recipe must pass the sharing checks again or it is not saved, and photos on shared recipes go through image moderation, which covers fewer categories than text moderation. The photo bucket is public: anyone with a photo's unguessable link can open it, even if the recipe is private or hidden.
+
 **Validation is shared.** The app and the Edge Function import the same [input rules](supabase/functions/generate-recipe/recipe.ts).
 
 ## Testing
@@ -167,7 +170,7 @@ Needs Supabase CLI 3.1 or later (older versions do not read `supabase/config.jso
 supabase link --project-ref <ref>
 supabase db push --remote
 supabase secrets set OPENAI_API_KEY=...
-supabase functions deploy generate-recipe publish-recipe set-display-name
+supabase functions deploy generate-recipe publish-recipe edit-recipe set-display-name
 ```
 
 In the Supabase dashboard, turn "Confirm email" off unless you have set up custom SMTP, because the built-in email service only reaches your own team.

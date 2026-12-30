@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 import OpenAI from "npm:openai@7.82.1";
-import { corsHeaders, json, userId } from "../_shared/http.ts";
+import { clientIp, corsHeaders, json, limitMessage, userId } from "../_shared/http.ts";
 import { checkInput, generateRecipe } from "./generate.ts";
 import { parseInput } from "./recipe.ts";
 
@@ -24,24 +24,14 @@ Deno.serve(async (req: Request) => {
     const refusal = checkInput(input.value);
     if (refusal) return json(400, { error: refusal });
 
-    // cf-connecting-ip is set by the platform's proxy; x-forwarded-for covers local runs.
-    const ip = req.headers.get("cf-connecting-ip") ??
-      req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? null;
+    const ip = clientIp(req);
 
     const { data: credit, error: creditError } = await admin.rpc("consume_generation_credit", {
       p_user_id: user,
       p_ip: ip,
     });
     if (creditError) throw creditError;
-    if (credit === "user_limit") {
-      return json(429, { error: "You've reached today's recipe limit. Try again tomorrow." });
-    }
-    if (credit === "ip_limit") {
-      return json(429, { error: "Your network has reached today's recipe limit. Try again tomorrow." });
-    }
-    if (credit !== "ok") {
-      return json(429, { error: "PocketChef is very busy today. Try again tomorrow." });
-    }
+    if (credit !== "ok") return json(429, { error: limitMessage(credit) });
 
     const openai = new OpenAI({
       apiKey: Deno.env.get("OPENAI_API_KEY"),
