@@ -14,6 +14,11 @@ export function RecipeCard({ recipe, onPress }: { recipe: Recipe; onPress: () =>
         <Text variant="bodyMedium" style={{ color: colors.onSurfaceVariant }}>
           {recipeSummary(recipe)}
         </Text>
+        {recipe.author ? (
+          <Text variant="bodySmall" numberOfLines={1} style={{ color: colors.onSurfaceVariant }}>
+            Shared by {recipe.author.display_name}
+          </Text>
+        ) : null}
       </Card.Content>
     </Card>
   );

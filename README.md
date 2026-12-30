@@ -38,7 +38,7 @@ TypeScript codebase for web, Android and iOS, built with Expo and Supabase.
 - Set dietary needs such as vegan, gluten-free or nut-free. Keyword checks catch ingredients that go against them, but cannot guarantee a recipe is safe for an allergy
 - Report recipes and block authors on the public feed
 - Save recipes to a private collection
-- Share a recipe on a public, searchable feed, or save a copy of someone else's
+- Share a recipe on a public, searchable feed, under a display name if you choose one, or save a copy of someone else's
 - Email and password accounts, with sessions that persist across restarts
 - Light and dark themes
 
@@ -80,7 +80,7 @@ flowchart TB
     Pub -- "make public" --> Recipes
 ```
 
-Recipe reads and writes go straight from the app to the database. Only generating and sharing pass through Edge Functions:
+Recipe reads and writes go straight from the app to the database. Only generating, sharing and naming yourself pass through Edge Functions:
 
 <details>
 <summary>Sequence diagram: generating and saving a recipe</summary>
@@ -126,7 +126,7 @@ sequenceDiagram
 
 **Generated recipes are checked.** The ingredients and the reply go through OpenAI moderation and a list of rules for non-food items, toxic plants and undercooked poultry. If a check cannot run, no recipe is returned. The rules catch known hazards only.
 
-**Sharing is checked.** A recipe reaches the public feed only through the `publish-recipe` function, which runs the same safety rules and moderation on it. The database refuses to let a client share one directly.
+**Sharing is checked.** A recipe reaches the public feed only through the `publish-recipe` function, which runs the same safety rules and moderation on it. The database refuses to let a client share one directly. A display name reaches other users only through `set-display-name`, which checks it the same way.
 
 **Validation is shared.** The app and the Edge Function import the same [input rules](supabase/functions/generate-recipe/recipe.ts).
 
@@ -167,7 +167,7 @@ Needs Supabase CLI 3.1 or later (older versions do not read `supabase/config.jso
 supabase link --project-ref <ref>
 supabase db push --remote
 supabase secrets set OPENAI_API_KEY=...
-supabase functions deploy generate-recipe publish-recipe
+supabase functions deploy generate-recipe publish-recipe set-display-name
 ```
 
 In the Supabase dashboard, turn "Confirm email" off unless you have set up custom SMTP, because the built-in email service only reaches your own team.
