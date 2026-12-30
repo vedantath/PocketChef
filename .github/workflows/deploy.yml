@@ -46,13 +46,15 @@ jobs:
         run: supabase db push --remote --dry-run
       - name: Apply migrations
         run: supabase db push --remote --yes
-      - name: Deploy Edge Function
-        run: supabase functions deploy generate-recipe --use-api --yes
+      - name: Deploy Edge Functions
+        run: supabase functions deploy generate-recipe publish-recipe --use-api --yes
       # A preflight request is answered by the function itself, so this fails if it cannot boot.
-      - name: Smoke test Edge Function
-        run: >
-          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 30
-          -X OPTIONS "https://$PROJECT_REF.supabase.co/functions/v1/generate-recipe"
+      - name: Smoke test Edge Functions
+        run: |
+          for name in generate-recipe publish-recipe; do
+            curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 30 \
+              -X OPTIONS "https://$PROJECT_REF.supabase.co/functions/v1/$name"
+          done
 
   web:
     needs: backend
