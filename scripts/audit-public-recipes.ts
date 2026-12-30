@@ -4,6 +4,7 @@
 
 import { checkRecipe } from '../supabase/functions/publish-recipe/check.ts';
 import type { ModerationClient } from '../supabase/functions/_shared/moderation.ts';
+import { isPhotoPath, PHOTO_BUCKET } from '../supabase/functions/_shared/photo.ts';
 
 const SUPABASE_URL: string = process.env.SUPABASE_URL ?? '';
 const serviceKey: string = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
@@ -35,7 +36,7 @@ let checked = 0;
 let failed = 0;
 for (let offset = 0; ; offset += PAGE) {
   const rows = await request(
-    `${SUPABASE_URL}/rest/v1/recipes?select=id,title,ingredients,instructions,dietary_tags` +
+    `${SUPABASE_URL}/rest/v1/recipes?select=id,title,ingredients,instructions,dietary_tags,image_url` +
       `&is_public=eq.true&hidden_at=is.null&order=id&limit=${PAGE}&offset=${offset}`,
     // New secret keys go in apikey alone; only legacy service role JWTs are also bearer tokens.
     {
@@ -46,7 +47,10 @@ for (let offset = 0; ; offset += PAGE) {
   );
   // One at a time, to stay within the moderation rate limit.
   for (const row of rows) {
-    const refusal = await checkRecipe(client, row);
+    const photo = isPhotoPath(row.image_url)
+      ? `${SUPABASE_URL}/storage/v1/object/public/${PHOTO_BUCKET}/${row.image_url}`
+      : undefined;
+    const refusal = await checkRecipe(client, row, photo);
     checked++;
     if (refusal) {
       failed++;

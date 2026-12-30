@@ -42,9 +42,9 @@ export type GeneratedRecipe = {
   dietary_tags: DietaryTag[];
 };
 
-type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
+export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
+export const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 function pick<T extends string>(raw: unknown, allowed: readonly T[], fallback: T): T | null {
@@ -91,20 +91,20 @@ export function parseInput(body: unknown): Parsed<GenerateInput> {
 }
 
 // The same limits as the recipes table constraints, so a generated recipe can be saved.
-const MAX_TITLE_LENGTH = 200;
-const MAX_INGREDIENTS_BYTES = 20_000;
-const MAX_INSTRUCTIONS_BYTES = 40_000;
+export const MAX_TITLE_LENGTH = 200;
+export const MAX_INGREDIENTS_BYTES = 20_000;
+export const MAX_INSTRUCTIONS_BYTES = 40_000;
 const MAX_COUNT = 100_000;
 
 // Columns in the recipes table are integers, so round and drop nonsense values.
-const toCount = (v: unknown): number | null =>
+export const toCount = (v: unknown): number | null =>
   typeof v === "number" && v >= 0 && v <= MAX_COUNT ? Math.round(v) : null;
 
 // Size as Postgres stores a jsonb list: ["a", "b"].
-const jsonbBytes = (items: string[]) =>
+export const jsonbBytes = (items: string[]) =>
   items.reduce((total, s) => total + new TextEncoder().encode(JSON.stringify(s)).length + 2, 0);
 
-const toStrings = (v: unknown): string[] =>
+export const toStrings = (v: unknown): string[] =>
   Array.isArray(v)
     ? v.filter((s): s is string => typeof s === "string").map((s) => s.trim()).filter(Boolean)
     : [];

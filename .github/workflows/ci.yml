@@ -67,6 +67,8 @@ jobs:
         working-directory: ${{ runner.temp }}/fn/generate-recipe
       - run: deno check --node-modules-dir=auto index.ts
         working-directory: ${{ runner.temp }}/fn/publish-recipe
+      - run: deno check --node-modules-dir=auto index.ts
+        working-directory: ${{ runner.temp }}/fn/edit-recipe
 
   database:
     runs-on: ubuntu-latest

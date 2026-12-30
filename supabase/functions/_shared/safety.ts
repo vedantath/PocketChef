@@ -192,9 +192,24 @@ function conflicts(ingredient: string, { words, markers, except = [] }: Rule): b
 }
 
 /**
- * The first requested tag that an ingredient goes against, or null.
+ * Every requested tag that an ingredient goes against.
  * Keyword matching only: it cannot show that a recipe is safe for an allergy.
  */
+export function findAllTagConflicts(ingredients: string[], tags: readonly string[]): string[] {
+  return tags.filter((tag) => RULES[tag] && ingredients.some((item) => conflicts(item, RULES[tag])));
+}
+
+/** The first requested tag that an ingredient goes against, or null. */
 export function findTagConflicts(ingredients: string[], tags: readonly string[]): string | null {
-  return tags.find((tag) => RULES[tag] && ingredients.some((item) => conflicts(item, RULES[tag]))) ?? null;
+  return findAllTagConflicts(ingredients, tags)[0] ?? null;
+}
+
+const ALLERGEN_TAGS = Object.keys(RULES).filter((tag) => tag.endsWith("-free"));
+
+/** Allergens named in `after` but not in `before`, such as "peanut". The same keyword limits apply. */
+export function findNewAllergens(before: string[], after: string[]): string[] {
+  const had = findAllTagConflicts(before, ALLERGEN_TAGS);
+  return findAllTagConflicts(after, ALLERGEN_TAGS)
+    .filter((tag) => !had.includes(tag))
+    .map((tag) => tag.replace(/-free$/, ""));
 }

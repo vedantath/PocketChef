@@ -16,6 +16,7 @@ export type Refusal = { error: string; reason: string };
 export async function checkRecipe(
   client: ModerationClient,
   recipe: SharedRecipe,
+  image?: string,
 ): Promise<Refusal | null> {
   const ingredients = textList(recipe.ingredients);
   const instructions = textList(recipe.instructions);
@@ -46,7 +47,8 @@ export async function checkRecipe(
     };
   }
 
-  const flagged = await findFlagged(client, [recipe.title, ...ingredients, ...instructions].join("\n"));
+  const text = [recipe.title, ...ingredients, ...instructions].join("\n");
+  const flagged = await findFlagged(client, text, image);
   if (flagged) {
     return {
       error: "This recipe can't be shared because of its content.",

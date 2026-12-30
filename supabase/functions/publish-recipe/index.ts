@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.121.0";
 import OpenAI from "npm:openai@7.82.1";
 import { corsHeaders, json, userId } from "../_shared/http.ts";
+import { isPhotoPath, PHOTO_BUCKET, toDataUrl } from "../_shared/photo.ts";
 import { checkRecipe } from "./check.ts";
 
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -26,7 +27,7 @@ Deno.serve(async (req: Request) => {
     // The service role skips row level security, so filter by owner here.
     const { data: recipe, error: loadError } = await admin
       .from("recipes")
-      .select("title, ingredients, instructions, dietary_tags, is_public, hidden_at")
+      .select("title, ingredients, instructions, dietary_tags, is_public, hidden_at, image_url, revision")
       .eq("id", id)
       .eq("user_id", user)
       .maybeSingle();
@@ -49,19 +50,31 @@ Deno.serve(async (req: Request) => {
       apiKey: Deno.env.get("OPENAI_API_KEY"),
       maxRetries: 1,
     });
-    const refusal = await checkRecipe(openai, recipe);
+    // The app shows any photo in our bucket, so check whatever it would show.
+    let image: string | undefined;
+    if (isPhotoPath(recipe.image_url)) {
+      const { data, error } = await admin.storage.from(PHOTO_BUCKET).download(recipe.image_url);
+      if (error) throw error;
+      image = toDataUrl(new Uint8Array(await data.arrayBuffer()));
+    }
+    const refusal = await checkRecipe(openai, recipe, image);
     if (refusal) {
       console.warn(`Publish rejected (${refusal.reason})`);
       return json(422, { error: refusal.error });
     }
 
-    // Clients can change nothing but is_public, so the text checked above is what goes out.
-    const { error: updateError } = await admin
+    // An edit since the load bumps the revision, so only what was checked above goes out.
+    const { data: published, error: updateError } = await admin
       .from("recipes")
       .update({ is_public: true })
       .eq("id", id)
-      .eq("user_id", user);
+      .eq("user_id", user)
+      .eq("revision", recipe.revision)
+      .select("id");
     if (updateError) throw updateError;
+    if (!published.length) {
+      return json(409, { error: "This recipe changed. Reopen it and try again." });
+    }
 
     return json(200, { is_public: true });
   } catch (err) {
