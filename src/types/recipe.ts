@@ -19,6 +19,8 @@ export interface Recipe {
 
   is_public?: boolean | null;
   hidden_at?: string | null;
+  /** A path in the recipe-images bucket; see photoUrl. */
   image_url?: string | null;
+  revision?: number;
   source_recipe_id?: string | null;
 }

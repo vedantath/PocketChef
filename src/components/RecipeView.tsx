@@ -1,6 +1,7 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
+import { photoUrl } from '../lib/recipes';
 import type { Recipe } from '../types/recipe';
 import NutritionCard from './NutritionCard';
 import { recipeSummary } from './recipeSummary';
@@ -12,9 +13,17 @@ const textList = (value: unknown) =>
 /** The full recipe. `actions` sit under the title. */
 export function RecipeView({ recipe, actions }: { recipe: Recipe; actions?: React.ReactNode }) {
   const tags = textList(recipe.dietary_tags);
+  const photo = photoUrl(recipe);
 
   return (
     <View style={styles.container}>
+      {photo ? (
+        <Image
+          source={{ uri: photo }}
+          style={styles.photo}
+          accessibilityLabel={`Photo of ${recipe.title}`}
+        />
+      ) : null}
       <View>
         <Text variant="headlineSmall" accessibilityRole="header">
           {recipe.title}
@@ -58,4 +67,5 @@ export function RecipeView({ recipe, actions }: { recipe: Recipe; actions?: Reac
 const styles = StyleSheet.create({
   container: { gap: 16 },
   list: { gap: 8 },
+  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 12 },
 });
