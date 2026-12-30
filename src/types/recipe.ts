@@ -17,6 +17,7 @@ export interface Recipe {
   created_at?: string;
 
   is_public?: boolean | null;
+  hidden_at?: string | null;
   image_url?: string | null;
   source_recipe_id?: string | null;
 }

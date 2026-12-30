@@ -24,6 +24,8 @@ export async function listPublicRecipes(search: string, from: number, to: number
     .from('recipes')
     .select('*')
     .eq('is_public', true)
+    // Owners can still read their hidden recipes, but the feed never shows them.
+    .is('hidden_at', null)
     .order('created_at', { ascending: false })
     .range(from, to);
 
@@ -92,4 +94,34 @@ export async function setRecipePublic(id: string, isPublic: boolean): Promise<vo
 export async function deleteRecipe(id: string): Promise<void> {
   const { error } = await supabase.from('recipes').delete().eq('id', id).select('id').single();
   if (error) throw error;
+}
+
+export type ReportReason = 'unsafe' | 'offensive' | 'spam' | 'other';
+
+export async function reportRecipe(
+  userId: string,
+  recipeId: string,
+  reason: ReportReason
+): Promise<'reported' | 'already-reported'> {
+  const { error } = await supabase.from('recipe_reports').insert({ reporter_id: userId, recipe_id: recipeId, reason });
+  if (error?.code === '23505') return 'already-reported';
+  if (error) throw error;
+  return 'reported';
+}
+
+export async function blockAuthor(userId: string, authorId: string): Promise<void> {
+  const { error } = await supabase.from('user_blocks').insert({ blocker_id: userId, blocked_id: authorId });
+  if (error && error.code !== '23505') throw error;
+}
+
+export async function unblockAll(userId: string): Promise<void> {
+  const { error } = await supabase.from('user_blocks').delete().eq('blocker_id', userId);
+  if (error) throw error;
+}
+
+export async function hasBlocks(): Promise<boolean> {
+  // Row level security limits this to the caller's own blocks.
+  const { data, error } = await supabase.from('user_blocks').select('blocked_id').limit(1);
+  if (error) throw error;
+  return data.length > 0;
 }

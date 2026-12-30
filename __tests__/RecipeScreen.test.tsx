@@ -17,6 +17,8 @@ jest.mock('../src/lib/recipes', () => ({
   saveCopy: jest.fn(async () => 'saved'),
   setRecipePublic: jest.fn(),
   deleteRecipe: jest.fn(),
+  reportRecipe: jest.fn(),
+  blockAuthor: jest.fn(),
 }));
 
 const recipe = (user_id: string) => ({
@@ -44,6 +46,7 @@ it('lets the owner share and delete, but not copy', async () => {
   expect(screen.getByText(/AI-generated/)).toBeOnTheScreen();
   expect(screen.getByText('Delete')).toBeOnTheScreen();
   expect(screen.queryByText('Save to my recipes')).not.toBeOnTheScreen();
+  expect(screen.queryByText('Report')).not.toBeOnTheScreen();
 });
 
 it('lets other users save a copy, but not share or delete', async () => {
@@ -74,4 +77,11 @@ it('says so when the recipe is not visible', async () => {
   await open();
 
   expect(await screen.findByText("This recipe isn't available.")).toBeOnTheScreen();
+});
+
+it('tells the owner when a recipe is hidden', async () => {
+  jest.mocked(getRecipe).mockResolvedValue({ ...recipe('me'), hidden_at: '2026-01-01T00:00:00Z' });
+  await open();
+
+  expect(await screen.findByText(/Hidden by moderation/)).toBeOnTheScreen();
 });
