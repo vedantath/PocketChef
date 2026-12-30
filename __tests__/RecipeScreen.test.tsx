@@ -41,6 +41,7 @@ it('lets the owner share and delete, but not copy', async () => {
 
   expect(await screen.findByText('Fried Rice')).toBeOnTheScreen();
   expect(screen.getByLabelText('Public')).toBeOnTheScreen();
+  expect(screen.getByText(/AI-generated/)).toBeOnTheScreen();
   expect(screen.getByText('Delete')).toBeOnTheScreen();
   expect(screen.queryByText('Save to my recipes')).not.toBeOnTheScreen();
 });

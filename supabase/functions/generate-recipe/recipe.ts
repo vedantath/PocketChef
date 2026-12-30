@@ -67,9 +67,19 @@ export function parseInput(body: unknown): Parsed<GenerateInput> {
   return { ok: true, value: { ingredients, mealType, complexity, servings } };
 }
 
+// The same limits as the recipes table constraints, so a generated recipe can be saved.
+const MAX_TITLE_LENGTH = 200;
+const MAX_INGREDIENTS_BYTES = 20_000;
+const MAX_INSTRUCTIONS_BYTES = 40_000;
+const MAX_COUNT = 100_000;
+
 // Columns in the recipes table are integers, so round and drop nonsense values.
 const toCount = (v: unknown): number | null =>
-  typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v) : null;
+  typeof v === "number" && v >= 0 && v <= MAX_COUNT ? Math.round(v) : null;
+
+// Size as Postgres stores a jsonb list: ["a", "b"].
+const jsonbBytes = (items: string[]) =>
+  items.reduce((total, s) => total + new TextEncoder().encode(JSON.stringify(s)).length + 2, 0);
 
 const toStrings = (v: unknown): string[] =>
   Array.isArray(v)
@@ -90,6 +100,13 @@ export function parseRecipe(content: string, input: GenerateInput): GeneratedRec
   const ingredients = toStrings(raw.ingredients);
   const instructions = toStrings(raw.instructions);
   if (!title || !ingredients.length || !instructions.length) return null;
+  if (
+    [...title].length > MAX_TITLE_LENGTH ||
+    jsonbBytes(ingredients) > MAX_INGREDIENTS_BYTES ||
+    jsonbBytes(instructions) > MAX_INSTRUCTIONS_BYTES
+  ) {
+    return null;
+  }
 
   const macros = isRecord(raw.macros)
     ? {

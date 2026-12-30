@@ -59,12 +59,12 @@ jobs:
         with:
           deno-version: v2.x
       # Copied out so that Deno does not pick up the app's package.json.
-      - run: cp -r supabase/functions/generate-recipe "$RUNNER_TEMP/fn"
+      - run: cp -r supabase/functions "$RUNNER_TEMP/fn"
       # Edge Functions pin versions in the import itself, so that one rule is off.
       - run: deno lint --rules-exclude=no-import-prefix
         working-directory: ${{ runner.temp }}/fn
       - run: deno check --node-modules-dir=auto index.ts
-        working-directory: ${{ runner.temp }}/fn
+        working-directory: ${{ runner.temp }}/fn/generate-recipe
 
   database:
     runs-on: ubuntu-latest
