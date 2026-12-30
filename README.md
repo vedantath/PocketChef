@@ -187,7 +187,7 @@ order by reports desc;
 update public.recipes set hidden_at = now() where id = '<recipe id>';
 ```
 
-Nothing is hidden automatically. A copy that someone saved before a recipe was hidden stays theirs.
+Nothing is hidden automatically. Hiding a recipe also hides its saved copies, so they cannot be shared. The copies stay with their owners, and setting `hidden_at` back to null restores them unless the original has been deleted.
 
 ## Deploy
 

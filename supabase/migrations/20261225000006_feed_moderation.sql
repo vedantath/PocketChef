@@ -63,3 +63,35 @@ create policy "Read own or visible public recipes" on public.recipes
       )
     )
   );
+
+-- Hiding a recipe hides its saved copies too, so a copy cannot put it back in the feed.
+-- The mark is stored on each copy because deleting the original clears source_recipe_id.
+create function public.hide_recipe_copies() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  -- Unhiding matches on the old timestamp, so copies hidden on their own stay hidden.
+  -- Each updated copy fires this again for copies of the copy.
+  update public.recipes set hidden_at = new.hidden_at
+  where source_recipe_id = new.id and hidden_at is not distinct from old.hidden_at;
+  return null;
+end;
+$$;
+
+create trigger hide_recipe_copies after update of hidden_at on public.recipes
+  for each row when (old.hidden_at is distinct from new.hidden_at)
+  execute function public.hide_recipe_copies();
+
+-- A recipe can be saved from a screen that was opened before it was hidden.
+create function public.inherit_recipe_hidden() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  new.hidden_at := coalesce(
+    new.hidden_at,
+    (select hidden_at from public.recipes where id = new.source_recipe_id));
+  return new;
+end;
+$$;
+
+create trigger inherit_recipe_hidden before insert on public.recipes
+  for each row when (new.source_recipe_id is not null)
+  execute function public.inherit_recipe_hidden();

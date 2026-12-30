@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(49);
+select plan(57);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'a@test.local', '{"display_name":"A"}'),
@@ -195,6 +195,44 @@ select pg_temp.act_as('11111111-1111-1111-1111-111111111111');
 select is((select count(*) from public.recipes where id = 'aaaaaaaa-0000-0000-0000-000000000002')::int, 1,
           'its owner still sees it');
 select throws_ok($$update public.recipes set hidden_at = null$$, '42501', null, 'owners cannot unhide');
+
+-- Hiding reaches saved copies. User 2 saved 'copy' from the recipe hidden above.
+reset role;
+select isnt((select hidden_at from public.recipes where title = 'copy'), null,
+            'a copy saved before the hide is hidden too');
+update public.recipes set hidden_at = null where id = 'aaaaaaaa-0000-0000-0000-000000000002';
+select is((select hidden_at from public.recipes where title = 'copy'), null, 'unhiding restores the copy');
+
+-- A shared copy, and a copy of that copy.
+update public.recipes set is_public = true where title = 'copy';
+insert into public.recipes (user_id, title, ingredients, instructions, source_recipe_id)
+  select '11111111-1111-1111-1111-111111111111', 'copy of copy', '[]', '[]', id
+  from public.recipes where title = 'copy';
+update public.recipes set hidden_at = now() where id = 'aaaaaaaa-0000-0000-0000-000000000002';
+select isnt((select hidden_at from public.recipes where title = 'copy of copy'), null,
+            'a copy of a copy is hidden');
+set local role authenticated;
+select is((select count(*) from public.recipes where title = 'copy')::int, 0,
+          'an already shared copy leaves the feed');
+
+-- Saving from a stale screen, after the hide.
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+delete from public.recipes where title = 'copy';
+select lives_ok(
+  $$insert into public.recipes (user_id, title, ingredients, instructions, source_recipe_id)
+    values ('22222222-2222-2222-2222-222222222222', 'late copy', '[]', '[]', 'aaaaaaaa-0000-0000-0000-000000000002')$$,
+  'a hidden recipe can still be saved');
+select isnt((select hidden_at from public.recipes where title = 'late copy'), null,
+            'but the new copy starts hidden');
+
+reset role;
+delete from public.recipes where id = 'aaaaaaaa-0000-0000-0000-000000000002';
+select isnt((select hidden_at from public.recipes where title = 'late copy'), null,
+            'deleting the original does not unhide its copies');
+insert into public.recipes (user_id, title, ingredients, instructions)
+  values ('22222222-2222-2222-2222-222222222222', 'unrelated', '[]', '[]');
+select is((select hidden_at from public.recipes where title = 'unrelated'), null,
+          'other recipes are not affected');
 
 select * from finish();
 rollback;
