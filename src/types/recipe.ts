@@ -21,4 +21,6 @@ export interface Recipe {
   hidden_at?: string | null;
   image_url?: string | null;
   source_recipe_id?: string | null;
+  /** Only the feed loads this. Null when the author has no display name. */
+  author?: { display_name: string } | null;
 }

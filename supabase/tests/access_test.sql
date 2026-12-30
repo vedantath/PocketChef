@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(60);
+select plan(68);
 
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'a@test.local', '{"display_name":"A"}'),
@@ -245,6 +245,36 @@ select throws_ok($$insert into public.recipes (user_id, title, ingredients, inst
   '23514', null, 'unknown tags are rejected');
 select throws_ok($$update public.recipes set dietary_tags = '{}' where title = 'tagged'$$,
   '42501', null, 'tags cannot change after saving');
+
+-- Author names: the view shows the name of anyone with a recipe in the feed, and nothing else.
+reset role;
+update public.profiles set display_name = 'B' where id = '22222222-2222-2222-2222-222222222222';
+set local role authenticated;
+select pg_temp.act_as('22222222-2222-2222-2222-222222222222');
+select is((select count(*) from public.recipe_authors)::int, 0,
+          'no name is shown without a recipe in the feed');
+reset role;
+insert into public.recipes (id, user_id, title, ingredients, instructions, is_public) values
+  ('aaaaaaaa-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', 'A shared', '[]', '[]', true);
+set local role authenticated;
+select results_eq('select display_name from public.recipe_authors', array['A'],
+                  'another user sees the name of an author in the feed');
+select columns_are('public', 'recipe_authors', array['id', 'display_name'],
+                   'the view exposes no other profile data');
+select throws_ok($$update public.recipe_authors set id = id$$,
+  '42501', null, 'names cannot be changed through the view');
+select throws_ok('delete from public.recipe_authors', '42501', null,
+  'profiles cannot be deleted through the view');
+select results_eq('select id from public.profiles',
+                  array['22222222-2222-2222-2222-222222222222'::uuid], 'profiles stay private');
+set local role anon;
+select throws_ok('select * from public.recipe_authors', '42501', null,
+  'signed-out visitors cannot read names');
+reset role;
+update public.recipes set hidden_at = now() where id = 'aaaaaaaa-0000-0000-0000-000000000003';
+set local role authenticated;
+select is((select count(*) from public.recipe_authors)::int, 0,
+          'a hidden recipe does not expose its author');
 
 select * from finish();
 rollback;

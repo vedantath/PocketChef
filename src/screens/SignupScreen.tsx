@@ -41,6 +41,7 @@ export default function SignupScreen() {
       <View style={styles.form}>
         <Text variant="headlineMedium" accessibilityRole="header">Create your account</Text>
         <TextInput mode="outlined" label="Display name (optional)" value={displayName} onChangeText={setDisplayName} />
+        <HelperText type="info">Shown to other users on recipes you share.</HelperText>
         <TextInput
           mode="outlined"
           label="Email"

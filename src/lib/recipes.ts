@@ -22,7 +22,8 @@ export async function listMyRecipes(userId: string): Promise<Recipe[]> {
 export async function listPublicRecipes(search: string, from: number, to: number): Promise<Recipe[]> {
   let query = supabase
     .from('recipes')
-    .select('*')
+    // profiles is private; the recipe_authors view exposes only the display name.
+    .select('*, author:recipe_authors(display_name)')
     .eq('is_public', true)
     // Owners can still read their hidden recipes, but the feed never shows them.
     .is('hidden_at', null)
